@@ -96,6 +96,7 @@ body.running .orb .aura{animation-duration:3.8s;inset:-30%}
 .orb .ball::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 31% 21%,rgba(255,255,255,.6),rgba(255,255,255,0) 27%),radial-gradient(circle at 50% 62%,rgba(4,5,22,.62),rgba(4,5,22,.2) 62%,transparent 78%)}
 .orb .read{position:relative;z-index:1;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,30,.7)}
 .orb .big{font:700 clamp(42px,8.6vh,62px)/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.orb .big.long{font-size:clamp(32px,6.4vh,46px)}
 .orb .lbl{font-size:12.5px;color:rgba(255,255,255,.78);margin-top:4px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes breathe{50%{transform:scale(1.08);opacity:.8}}
@@ -525,6 +526,7 @@ function tick() {
     $('#lbl').textContent = m < 60 ? 'minutes' : m === 60 ? 'hour' : 'hours';
     turn = Math.min(360, m / 240 * 360);
   }
+  $('#big').classList.toggle('long', $('#big').textContent.length > 5);   // hours and seconds showing: smaller, so it fits the orb
   $('#dial').style.setProperty('--p', turn.toFixed(2) + 'deg');
 }
 

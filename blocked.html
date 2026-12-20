@@ -20,6 +20,7 @@ body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
 .ball::before{content:"";position:absolute;inset:-25%;border-radius:50%;background:conic-gradient(from 40deg,rgba(95,176,255,.95),rgba(168,132,255,.9),rgba(20,24,70,.2),rgba(95,176,255,.95));filter:blur(26px);animation:spin 20s linear infinite reverse}
 .ball::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 31% 21%,rgba(255,255,255,.6),rgba(255,255,255,0) 27%),radial-gradient(circle at 50% 62%,rgba(4,5,22,.62),rgba(4,5,22,.2) 62%,transparent 78%)}
 #time{position:relative;z-index:1;font:700 clamp(38px,8.5vh,56px)/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 2px 14px rgba(0,0,30,.7)}
+#time.long{font-size:clamp(28px,6.2vh,40px)}
 @keyframes spin{to{transform:rotate(360deg)}} @keyframes breathe{50%{transform:scale(1.08);opacity:.8}}
 @media (prefers-reduced-motion:reduce){.orb *,.orb *::before{animation:none!important}}
 h1{font:700 30px/1.15 var(--display);letter-spacing:-.02em;margin:0 0 10px;overflow-wrap:anywhere}
@@ -39,7 +40,7 @@ let until = 0, total = 0, blocked = true;
 function clock(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
 function draw() {
   const left = until - Date.now() / 1000;
-  document.getElementById('time').textContent = blocked ? clock(left) : '0:00';
+  const tm = document.getElementById('time'); tm.textContent = blocked ? clock(left) : '0:00'; tm.classList.toggle('long', tm.textContent.length > 5);   // hours showing: smaller, so it fits the orb
   document.getElementById('orb').style.setProperty('--p', (blocked ? (total ? Math.max(0, Math.min(1, left / total)) * 360 : 360) : 0) + 'deg');
 }
 async function check() {
