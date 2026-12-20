@@ -289,8 +289,16 @@ def installed_apps():
     return _apps["list"]
 
 
+_icon_lock = threading.Lock()
+
+
 def app_icon(path):
-    """PNG bytes of an app's icon (cached on disk), or None."""
+    """PNG bytes of an app's icon (cached on disk), or None. One at a time: the Mac drawing code isn't thread-safe."""
+    with _icon_lock:
+        return _app_icon(path)
+
+
+def _app_icon(path):
     if not path.endswith(".app") or not os.path.isdir(path):
         return None
     cache = DATA / "icons" / (hashlib.sha1(path.encode()).hexdigest() + ".png")
@@ -568,6 +576,8 @@ def main():
         TOKEN = secrets.token_urlsafe(24)
         TOKEN_FILE.write_text(TOKEN)
     os.chmod(TOKEN_FILE, 0o600)
+    import Quartz                           # loaded here, before any request thread asks for an icon
+    Quartz.CGBitmapContextCreate, Quartz.CGContextDrawImage, Quartz.CGBitmapContextCreateImage
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     log(f"Focus Lock agent on {URL}" + (" (dry run)" if DRY else ""))
