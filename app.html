@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Focus Lock</title>
+<style>
+/* One dark world: near-black, glass cards, an aurora (mint → sky → violet) used only for what is live. */
+:root{
+  color-scheme:dark;
+  --bg:#07070b; --card:rgba(255,255,255,.045); --card2:rgba(255,255,255,.07); --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.18);
+  --text:#f5f4fa; --mute:#a09eb0; --faint:#6a6879;
+  --mint:#7df9d0; --sky:#6fb6ff; --violet:#b48cff; --aurora:linear-gradient(120deg,var(--mint),var(--sky) 50%,var(--violet));
+  --accent:#9db4ff; --accent-soft:rgba(140,160,255,.14); --accent-text:#c9d4ff;
+  --warn:#ffc26b; --warn-soft:rgba(255,180,80,.12); --danger:#ff8496; --chip:rgba(255,255,255,.07);
+  --display:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 var(--body);background:var(--bg);color:var(--text);display:flex;-webkit-font-smoothing:antialiased;user-select:none;cursor:default;position:relative;overflow:hidden}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(38% 34% at 78% 8%,rgba(111,182,255,.16),transparent 70%),radial-gradient(34% 30% at 30% 0%,rgba(180,140,255,.14),transparent 70%),radial-gradient(40% 30% at 60% 105%,rgba(125,249,208,.07),transparent 70%)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:default}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+h1{font:700 26px/1.15 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 14px;letter-spacing:.06em;text-transform:uppercase}
+.sub{color:var(--mute)}
+.num{font-variant-numeric:tabular-nums}
+
+/* sidebar */
+aside{width:220px;flex:none;background:rgba(255,255,255,.025);border-right:1px solid var(--line);padding:24px 14px 16px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(30px)}
+.brand{display:flex;align-items:center;gap:11px;padding:0 10px 22px;font:700 16px var(--display);letter-spacing:-.01em}
+.logo{width:26px;height:26px;border-radius:50%;background:conic-gradient(from 210deg,var(--mint),var(--sky),var(--violet),var(--mint));display:grid;place-items:center;box-shadow:0 0 18px rgba(111,182,255,.45)}
+.logo i{width:16px;height:16px;border-radius:50%;background:var(--bg);display:block}
+.nav{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:10px;color:var(--mute);font-weight:500;border:1px solid transparent;background:none;text-align:left;width:100%;transition:background .15s,color .15s}
+.nav:hover{background:var(--card);color:var(--text)}
+.nav.on{background:var(--card2);color:var(--text);border-color:var(--line)}
+.nav svg{width:16px;height:16px;flex:none}
+.nav .count{margin-left:auto;font-size:12px;color:var(--faint)}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.note{font-size:12px;line-height:1.45;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.note b{color:var(--text);font-weight:600}
+.note.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.note.warn b{color:var(--warn)}
+
+main{flex:1;overflow:auto;padding:34px 40px 56px}
+.wrap{max-width:960px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;backdrop-filter:blur(24px)}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:1fr 1fr}
+@media (max-width:900px){.g2{grid-template-columns:1fr}}
+
+.btn{border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:7px 15px;font-weight:500;white-space:nowrap;transition:border-color .15s,background .15s,transform .1s}
+.btn:hover{border-color:var(--line2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:#fff;border-color:#fff;color:#0b0b10;font-weight:650}
+.btn.primary:hover{background:#e9e8f2}
+.btn.big{padding:13px 28px;font:650 16px var(--display)}
+.btn.ghost{border-color:transparent;background:none;color:var(--mute)}
+.btn.ghost:hover{color:var(--text);background:var(--chip)}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.4}
+.x{border:0;background:none;color:var(--faint);padding:0 2px;font-size:15px;line-height:1}
+.x:hover{color:var(--danger)}
+
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid transparent;border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap;transition:border-color .15s,background .15s}
+button.chip:hover{border-color:var(--line2)}
+.chip.on{background:#fff;color:#0b0b10;font-weight:650}
+.chip.on .sub{color:#55546a}
+.chip.add{background:none;border:1px dashed var(--line2);color:var(--mute)}
+.chip.add:hover{color:var(--text);border-color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.ico{width:16px;height:16px;border-radius:4px;flex:none;object-fit:contain}
+.tile{width:16px;height:16px;border-radius:4px;flex:none;display:inline-grid;place-items:center;font-size:10px;font-weight:700;color:#fff;text-transform:uppercase}
+.badge{font-size:11px;font-weight:650;border-radius:999px;padding:3px 9px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.badge.deep{background:var(--aurora);color:#0b0b10}
+.badge.timeout{background:var(--warn-soft);color:var(--warn)}
+
+input[type=text],input[type=number],input[type=time],select{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:6px 10px;outline:none;user-select:text}
+input::placeholder{color:var(--faint)}
+input:focus,select:focus{border-color:var(--sky)}
+input.title{background:none;border-color:transparent;font:650 17px var(--display);padding:4px 8px;margin-left:-8px;width:100%}
+input.title:hover{border-color:var(--line)}
+input.title:focus{border-color:var(--sky);background:rgba(0,0,0,.35)}
+input[type=number]{width:74px}
+.chip input[type=number]{background:rgba(0,0,0,.3);color:var(--text)}
+.chip.on input[type=number]{background:rgba(0,0,0,.08);color:#0b0b10;border-color:rgba(0,0,0,.15)}
+
+/* strictness */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.seg button{border:1px solid var(--line);background:rgba(0,0,0,.25);border-radius:14px;padding:12px 14px;text-align:left;transition:border-color .15s,background .15s}
+.seg button:hover{border-color:var(--line2)}
+.seg button b{display:block;font:650 15px var(--display)}
+.seg button span{font-size:12px;color:var(--mute)}
+.seg button.on{border-color:transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--aurora) border-box;box-shadow:0 0 24px rgba(111,182,255,.14)}
+
+/* switch */
+.sw{width:38px;height:22px;border-radius:999px;background:rgba(255,255,255,.14);border:0;position:relative;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.sw.on{background:var(--aurora)} .sw.on::after{left:18px}
+
+/* today */
+.hero{display:flex;gap:34px;align-items:center;padding:30px}
+.hero.start{align-items:stretch;gap:26px}
+.orb{width:210px;flex:none;display:grid;place-items:center;position:relative}
+.orb::before{content:"";width:150px;height:150px;border-radius:50%;background:conic-gradient(from 0deg,var(--mint),var(--sky),var(--violet),#ff9ad5,var(--mint));filter:blur(26px);opacity:.75;position:absolute;animation:spin 14s linear infinite}
+.orb::after{content:"";width:132px;height:132px;border-radius:50%;position:relative;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,0) 30%),conic-gradient(from 140deg,var(--mint),var(--sky),var(--violet),#ff9ad5,var(--mint));box-shadow:inset 0 -14px 34px rgba(10,8,40,.55),inset 0 0 0 1px rgba(255,255,255,.25)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.orb::before{animation:none}}
+.ring{position:relative;width:220px;height:220px;flex:none}
+.ring svg{transform:rotate(-90deg);filter:drop-shadow(0 0 14px rgba(111,182,255,.55))}
+.ring .in{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .time{font:700 46px/1 var(--display);letter-spacing:-.03em}
+.ring .lbl{font-size:12px;color:var(--mute);margin-top:6px;letter-spacing:.08em;text-transform:uppercase}
+.field{margin-top:20px}
+.field>label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:9px;letter-spacing:.06em;text-transform:uppercase}
+.stat .v{font:700 36px/1.1 var(--display);letter-spacing:-.03em;margin-top:6px}
+.stat .k{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.stat .d{font-size:12px;color:var(--faint);margin-top:6px}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;height:160px;align-items:end}
+.bars .col{display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.bars .bar{width:100%;max-width:44px;border-radius:10px;background:rgba(255,255,255,.08);position:relative;min-height:4px;overflow:hidden}
+.bars .bar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--sky),var(--violet));opacity:.55}
+.bars .today .bar{background:rgba(255,255,255,.16)}
+.bars .today .bar i{background:linear-gradient(180deg,var(--mint),var(--sky));opacity:1}
+.bars small{font-size:11px;color:var(--faint)}
+.bars .today small{color:var(--text);font-weight:600}
+.bars .t{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:10px}
+.use{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:center;padding:7px 0}
+.use .ico,.use .tile{width:26px;height:26px;border-radius:7px;font-size:13px}
+.use .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.use .meter{height:4px;border-radius:2px;background:rgba(255,255,255,.07);margin-top:5px}
+.use .meter i{display:block;height:100%;border-radius:2px;background:var(--aurora)}
+.block{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.block:first-of-type{border-top:0;padding-top:0}.block:last-child{padding-bottom:0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint);flex:none;box-shadow:0 0 10px var(--mint)}
+.grow{flex:1;min-width:0}
+.empty{color:var(--faint);padding:8px 0}
+
+/* lists, schedules, limits */
+.rule{display:grid;gap:16px}
+.rule .top{display:flex;align-items:center;gap:12px}
+.rule h2{margin-bottom:10px}
+.days{display:flex;gap:5px}
+.days button{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:12px;font-weight:650;color:var(--mute)}
+.days button.on{background:#fff;border-color:#fff;color:#0b0b10}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.line>span.k{font-size:12px;font-weight:600;color:var(--mute);width:74px;flex:none;letter-spacing:.06em;text-transform:uppercase}
+.locked{opacity:.75}
+.meter2{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;flex:1;min-width:120px}
+.meter2 i{display:block;height:100%;background:var(--aurora)}
+.meter2.full i{background:var(--danger)}
+
+/* app picker */
+.veil{position:fixed;inset:0;background:rgba(4,4,10,.6);display:grid;place-items:center;z-index:10;backdrop-filter:blur(10px)}
+.modal{background:#14141b;border:1px solid var(--line2);border-radius:22px;width:min(780px,92vw);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.modal header{padding:16px 18px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+.modal header input{flex:1}
+.pick{overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pick button{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:12px;padding:8px 10px;text-align:left;overflow:hidden}
+.pick button:hover{border-color:var(--line2)}
+.pick button img{width:28px;height:28px;flex:none}
+.pick button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.pick button.on{border-color:transparent;background:linear-gradient(#1b1b25,#1b1b25) padding-box,var(--aurora) border-box;font-weight:600}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#fff;color:#0b0b10;padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:80vw}
+#toast.show{opacity:1}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:5px;border:2px solid transparent;background-clip:padding-box}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><div class="logo"><i></i></div>Focus Lock</div>
+  <div id="nav"></div>
+  <div class="side-foot" id="foot"></div>
+</aside>
+<main><div class="wrap" id="view"></div></main>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+const T = new URLSearchParams(location.search).get('t') || '';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LEVELS = {
+  normal: ['Normal', 'End it whenever you like.'],
+  timeout: ['Timeout', 'Wait a minute before it ends.'],
+  deep: ['Deep Focus', "Can't be ended early."],
+};
+const POPULAR = ['instagram.com','tiktok.com','x.com','facebook.com','reddit.com','youtube.com','youtube.com/shorts','netflix.com',
+  'twitch.tv','linkedin.com','pinterest.com','snapchat.com','threads.com','discord.com','amazon.com','ebay.com','cnn.com','bbc.com',
+  'nytimes.com','news.google.com','espn.com','9gag.com','tumblr.com','primevideo.com'];
+const DAYS = ['M','T','W','T','F','S','S'];
+const ICON = {
+  home:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2"/></svg>',
+  lists:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
+  schedules:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3M10.5 2v3"/></svg>',
+  limits:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="9" r="5"/><path d="M8 6.5V9l1.7 1.2M6.5 2h3"/></svg>',
+};
+
+let S = null, APPS = null, view = 'home', lastSig = '', picker = null, arming = null;
+let draft = Object.assign({minutes: 25, list_ids: [], level: 'normal'}, JSON.parse(localStorage.draft || '{}'));
+
+// ---------- talking to the background part ----------
+async function load(force) {
+  try {
+    const r = await fetch('/api/state', {headers: {'X-Token': T}});
+    if (!r.ok) throw 0;
+    S = await r.json();
+    S.skew = Date.now() / 1000 - S.now;
+    render(force);
+  } catch (e) {
+    if (!S) $('#view').innerHTML = '<div class="card"><b>Focus Lock is starting…</b><div class="sub">If this stays, quit the app and open it again.</div></div>';
+  }
+}
+async function post(path, body) {
+  const r = await fetch(path, {method: 'POST', headers: {'X-Token': T, 'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || 'That did not work.'); await load(true); return false; }
+  S = j; S.skew = Date.now() / 1000 - S.now; render(true);
+  return true;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200); }
+const now = () => Date.now() / 1000 - (S ? S.skew : 0);
+
+// ---------- small pieces ----------
+function dur(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : m ? `${m}m` : s ? '<1m' : '0m'; }
+function clock(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); }
+function at(ts) { return new Date(ts * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
+function hue(str) { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function tile(name) { return `<span class="tile" style="background:hsl(${hue(name)} 45% 48%)">${esc(name[0] || '?')}</span>`; }
+function siteIcon(site) { const host = site.split('/')[0]; return `<img class="ico" src="/favicon?d=${encodeURIComponent(host)}&t=${T}" data-fallback="${esc(host)}">`; }
+function appIcon(a) { return a.path ? `<img class="ico" src="/icon?p=${encodeURIComponent(a.path)}&t=${T}" data-fallback="${esc(a.name)}">` : tile(a.name); }
+document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && i.dataset.fallback) { const t = document.createElement('span'); t.innerHTML = tile(i.dataset.fallback); const n = t.firstChild; n.style.width = i.offsetWidth ? i.offsetWidth + 'px' : ''; n.style.height = i.offsetHeight ? i.offsetHeight + 'px' : ''; i.replaceWith(n); } }, true);
+const listById = id => S.lists.find(l => l.id === id);
+const listNames = ids => ids.map(listById).filter(Boolean).map(l => l.name).join(', ') || 'Nothing selected';
+const badge = lv => `<span class="badge ${lv}">${LEVELS[lv][0]}</span>`;
+function listChips(ids, act, extra = '', disabled = false) {
+  return `<div class="chips">` + S.lists.map(l => `<button class="chip ${ids.includes(l.id) ? 'on' : ''}" data-act="${act}" data-list="${l.id}" ${extra} ${disabled ? 'disabled' : ''}>${esc(l.name)}</button>`).join('') +
+    (S.lists.length ? '' : '<span class="sub">Make a block list first.</span>') + `</div>`;
+}
+function levelSelect(lv, attrs, disabled) { return `<select ${attrs} ${disabled ? 'disabled' : ''}>` + Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === lv ? 'selected' : ''}>${v[0]}</option>`).join('') + `</select>`; }
+
+// ---------- views ----------
+function blockRow(b) {
+  const waiting = b.ending_at;
+  let action;
+  if (b.level === 'deep') action = `<span class="badge deep">Locked</span>`;
+  else if (waiting) action = `<span class="sub num">Ends in <b data-left="${b.ending_at}"></b></span> <button class="btn" data-act="keep" data-kind="${b.kind}" data-id="${b.id}">Keep going</button>`;
+  else action = `<button class="btn" data-act="end" data-kind="${b.kind}" data-id="${b.id}">${b.kind === 'limit' ? `${S.limit_extra} more minutes` : b.kind === 'schedule' ? 'Skip today' : 'End session'}</button>`;
+  const until = b.kind === 'limit' ? 'until midnight' : 'until ' + at(b.until);
+  return `<div class="block"><span class="dot"></span><div class="grow"><b>${esc(b.name)}</b> ${badge(b.level)}
+    <div class="sub">${esc(listNames(b.list_ids))} · ${until}</div></div>${action}</div>`;
+}
+
+function home() {
+  const session = S.blocks.find(b => b.kind === 'session');
+  const others = S.blocks.filter(b => b !== session);
+  let hero;
+  if (session) {
+    const C = 2 * Math.PI * 98;
+    let action;
+    if (session.level === 'deep') action = `<div class="sub">Deep Focus can't be ended early.</div>`;
+    else if (session.ending_at) action = `<div class="row"><span class="sub num">Ending in <b data-left="${session.ending_at}"></b></span><button class="btn primary" data-act="keep" data-kind="session" data-id="${session.id}">Keep going</button></div>`;
+    else action = `<button class="btn" data-act="end" data-kind="session" data-id="${session.id}">End session${session.level === 'timeout' ? ' (1 min wait)' : ''}</button>`;
+    hero = `<div class="card hero">
+      <div class="ring"><svg width="220" height="220"><defs><linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7df9d0"/><stop offset=".5" stop-color="#6fb6ff"/><stop offset="1" stop-color="#b48cff"/></linearGradient></defs>
+        <circle cx="110" cy="110" r="98" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>
+        <circle id="arc" cx="110" cy="110" r="98" fill="none" stroke="url(#au)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" data-c="${C}" data-since="${session.since}" data-until="${session.until}"/></svg>
+        <div class="in"><div><div class="time num" data-left="${session.until}"></div><div class="lbl">left</div></div></div></div>
+      <div class="grow"><div class="row" style="margin-bottom:6px"><h1>Focusing</h1>${badge(session.level)}</div>
+        <div class="sub" style="margin-bottom:14px">Blocking ${esc(listNames(session.list_ids))} until ${at(session.until)}.</div>
+        <div class="chips" style="margin-bottom:18px">${session.list_ids.map(listById).filter(Boolean).map(l => `<span class="chip">${esc(l.name)} <span class="sub">${l.sites.length + l.apps.length}</span></span>`).join('')}</div>
+        ${action}</div></div>`;
+  } else {
+    if (!draft.list_ids.filter(listById).length && S.lists[0]) draft.list_ids = [S.lists[0].id];
+    const mins = [15, 25, 45, 60, 90, 120];
+    hero = `<div class="card hero start"><div class="grow">
+      <h1>Start a focus session</h1><div class="sub">Pick how long and what to block. Everything else keeps working.</div>
+      <div class="field"><label>How long</label><div class="chips">${mins.map(m => `<button class="chip ${draft.minutes === m ? 'on' : ''}" data-act="mins" data-m="${m}">${m < 60 ? m + ' min' : (m / 60) + (m === 60 ? ' hour' : ' hours')}</button>`).join('')}
+        <span class="chip ${mins.includes(draft.minutes) ? '' : 'on'}" style="padding:2px 12px 2px 3px"><input type="number" min="1" max="720" value="${draft.minutes}" data-change="mins" style="width:58px;padding:3px 8px;border-radius:999px"> min</span></div></div>
+      <div class="field"><label>What to block</label>${listChips(draft.list_ids, 'draft-list')}</div>
+      <div class="field"><label>How strict</label><div class="seg">${Object.entries(LEVELS).map(([k, v]) => `<button class="${draft.level === k ? 'on' : ''}" data-act="level" data-lv="${k}"><b>${v[0]}</b><span>${v[1]}</span></button>`).join('')}</div></div>
+      <div class="field row"><button class="btn primary big" data-act="start" ${S.lists.length ? '' : 'disabled'}>Start blocking</button>
+        <span class="sub">${draft.level === 'deep' ? `Until ${at(now() + draft.minutes * 60)}, with no way to end it early${S.pass_left ? ' except your weekly emergency pass' : ''}.` : `Ends at ${at(now() + draft.minutes * 60)}.`}</span></div></div><div class="orb"></div></div>`;
+  }
+  const u = S.usage, wk = S.week, max = Math.max(3600, ...wk.map(d => d.screen));
+  const avg = wk.slice(0, 6).filter(d => d.screen).reduce((a, d, i, arr) => a + d.screen / arr.length, 0);
+  const topA = u.apps.slice(0, 7), topS = u.sites.slice(0, 7);
+  const useRow = (icon, name, secs, top) => `<div class="use">${icon}<div><div class="nm">${esc(name)}</div><div class="meter"><i style="width:${Math.max(2, secs / top * 100)}%"></i></div></div><span class="sub num">${dur(secs)}</span></div>`;
+  return `<div class="head"><div><h1>Today</h1><div class="sub">${new Date().toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'})}</div></div></div>
+    <div class="grid">${hero}
+    ${others.length ? `<div class="card"><h2>Also blocking now</h2>${others.map(blockRow).join('')}</div>` : ''}
+    <div class="grid g3">
+      <div class="card stat"><div class="k">Screen time today</div><div class="v num">${dur(u.screen)}</div><div class="d">${avg ? (u.screen > avg ? 'Above' : 'Below') + ' your recent daily average of ' + dur(avg) : 'Counting starts today'}</div></div>
+      <div class="card stat"><div class="k">Focused today</div><div class="v num">${dur(u.focus)}</div><div class="d">Time spent inside a block</div></div>
+      <div class="card stat"><div class="k">Distractions stopped</div><div class="v num">${u.stopped}</div><div class="d">Blocked apps and pages you tried to open</div></div>
+    </div>
+    <div class="card"><h2>Last 7 days</h2><div class="bars">${wk.map((d, i) => {
+      const day = new Date(d.day + 'T12:00:00');
+      return `<div class="col ${i === 6 ? 'today' : ''}"><span class="t">${d.screen ? dur(d.screen) : ''}</span>
+        <div class="bar" style="height:${Math.max(2, d.screen / max * 100)}%" title="${dur(d.focus)} focused"><i style="height:${d.screen ? Math.min(100, d.focus / d.screen * 100) : 0}%"></i></div>
+        <small>${i === 6 ? 'Today' : day.toLocaleDateString([], {weekday: 'short'})}</small></div>`; }).join('')}</div>
+      <div class="sub" style="font-size:12px;margin-top:10px">Bar = screen time. Solid part = time inside a block.</div></div>
+    <div class="grid g2">
+      <div class="card"><h2>Most used apps today</h2>${topA.length ? topA.map(a => useRow(appIcon(a), a.name, a.secs, topA[0].secs)).join('') : '<div class="empty">Nothing counted yet.</div>'}</div>
+      <div class="card"><h2>Most visited sites today</h2>${topS.length ? topS.map(s => useRow(siteIcon(s.host), s.host, s.secs, topS[0].secs)).join('') : `<div class="empty">${S.browsers.some(b => b.state === 'denied') ? 'Needs permission to see your browser (see the note on the left).' : 'Nothing counted yet.'}</div>`}</div>
+    </div></div>`;
+}
+
+function lists() {
+  const card = l => {
+    const lock = S.locked.lists.includes(l.id);
+    const more = POPULAR.filter(p => !l.sites.includes(p)).slice(0, 10);
+    return `<div class="card rule">
+      <div class="top"><input class="title" type="text" value="${esc(l.name)}" data-change="list-name" data-id="${l.id}" spellcheck="false">
+        ${lock ? '<span class="badge deep">In Deep Focus: add only</span>' : `<button class="btn ghost danger" data-act="del-list" data-id="${l.id}">${arming === 'list' + l.id ? 'Click again to delete' : 'Delete'}</button>`}</div>
+      <div><h2>Websites <span class="sub" style="font-weight:400">· ${l.sites.length}</span></h2>
+        <div class="chips">${l.sites.map(s => `<span class="chip">${siteIcon(s)}${esc(s)}${lock ? '' : `<button class="x" data-act="del-site" data-id="${l.id}" data-site="${esc(s)}">×</button>`}</span>`).join('')}
+          <input type="text" placeholder="Add a site, e.g. youtube.com" data-change="add-site" data-id="${l.id}" style="width:220px;border-radius:999px;padding:4px 12px" spellcheck="false"></div>
+        ${more.length ? `<div class="chips" style="margin-top:10px">${more.map(s => `<button class="chip add" data-act="add-site" data-id="${l.id}" data-site="${s}">+ ${s}</button>`).join('')}</div>` : ''}</div>
+      <div><h2>Apps <span class="sub" style="font-weight:400">· ${l.apps.length}</span></h2>
+        <div class="chips">${l.apps.map(a => `<span class="chip">${appIcon(a)}${esc(a.name)}${lock ? '' : `<button class="x" data-act="del-app" data-id="${l.id}" data-bundle="${esc(a.bundle)}">×</button>`}</span>`).join('')}
+          <button class="chip add" data-act="pick-apps" data-id="${l.id}">+ Choose apps</button></div></div></div>`;
+  };
+  return `<div class="head"><div><h1>Block lists</h1><div class="sub">Groups of websites and apps. A session, schedule or limit blocks one or more lists.</div></div>
+      <button class="btn primary" data-act="new-list">New list</button></div>
+    <div class="grid">${S.lists.map(card).join('')}
+    <div class="card rule"><div><b style="font-size:15px">Always allowed</b><div class="sub">These stay open even when a list would block them. Use it for a work page on a blocked site, e.g. <span style="user-select:text">adsmanager.facebook.com</span>.</div></div>
+      <div class="chips">${S.allow.map(s => `<span class="chip">${siteIcon(s)}${esc(s)}<button class="x" data-act="del-allow" data-site="${esc(s)}">×</button></span>`).join('')}
+        <input type="text" placeholder="Add a site or page" data-change="add-allow" style="width:220px;border-radius:999px;padding:4px 12px" spellcheck="false" ${S.locked.any ? 'disabled title="Locked during Deep Focus"' : ''}></div></div>
+    </div>`;
+}
+
+function schedules() {
+  const card = s => {
+    const lock = S.locked.schedules.includes(s.id), dis = lock ? 'disabled' : '';
+    const on = S.blocks.some(b => b.kind === 'schedule' && b.id === s.id);
+    return `<div class="card rule ${lock ? 'locked' : ''}">
+      <div class="top"><input class="title" type="text" value="${esc(s.name)}" data-change="sch" data-f="name" data-id="${s.id}" ${dis} spellcheck="false">
+        ${on ? '<span class="badge deep">On now</span>' : ''}
+        <button class="sw ${s.enabled ? 'on' : ''}" data-act="sch-toggle" data-id="${s.id}" ${dis} title="${s.enabled ? 'On' : 'Off'}"></button>
+        <button class="btn ghost danger" data-act="del-sch" data-id="${s.id}" ${dis}>${arming === 'sch' + s.id ? 'Click again' : 'Delete'}</button></div>
+      <div class="line"><span class="k">Days</span><div class="days">${DAYS.map((d, i) => `<button class="${s.days.includes(i) ? 'on' : ''}" data-act="sch-day" data-id="${s.id}" data-d="${i}" ${dis}>${d}</button>`).join('')}</div>
+        <span class="k" style="width:auto;margin-left:10px">From</span><input type="time" value="${s.start}" data-change="sch" data-f="start" data-id="${s.id}" ${dis}>
+        <span class="k" style="width:auto">to</span><input type="time" value="${s.end}" data-change="sch" data-f="end" data-id="${s.id}" ${dis}>
+        ${s.end <= s.start ? '<span class="sub">ends the next day</span>' : ''}</div>
+      <div class="line"><span class="k">Block</span>${listChips(s.list_ids, 'sch-list', `data-id="${s.id}"`, lock)}</div>
+      <div class="line"><span class="k">Strictness</span>${levelSelect(s.level, `data-change="sch" data-f="level" data-id="${s.id}"`, lock)}<span class="sub">${LEVELS[s.level][1]}</span></div></div>`;
+  };
+  return `<div class="head"><div><h1>Schedules</h1><div class="sub">Blocks that switch on by themselves at set times, like work hours or bedtime.</div></div>
+      <button class="btn primary" data-act="new-sch">New schedule</button></div>
+    <div class="grid">${S.schedules.map(card).join('') || '<div class="card empty">No schedules yet. Try one for your work hours.</div>'}</div>`;
+}
+
+function limits() {
+  const card = l => {
+    const lock = S.locked.limits.includes(l.id), dis = lock ? 'disabled' : '';
+    const used = S.limit_used[l.id] || 0, cap = l.minutes * 60, full = used >= cap;
+    return `<div class="card rule ${lock ? 'locked' : ''}">
+      <div class="line"><span class="k">Allow</span><input type="number" min="1" max="1440" value="${l.minutes}" data-change="lim" data-f="minutes" data-id="${l.id}" ${dis}><span>minutes a day of</span>
+        <span style="margin-left:auto" class="row"><button class="sw ${l.enabled ? 'on' : ''}" data-act="lim-toggle" data-id="${l.id}" ${dis}></button>
+        <button class="btn ghost danger" data-act="del-lim" data-id="${l.id}" ${dis}>${arming === 'lim' + l.id ? 'Click again' : 'Delete'}</button></span></div>
+      <div class="line"><span class="k">Lists</span>${listChips(l.list_ids, 'lim-list', `data-id="${l.id}"`, lock)}</div>
+      <div class="line"><span class="k">When hit</span>${levelSelect(l.level, `data-change="lim" data-f="level" data-id="${l.id}"`, lock)}
+        <span class="sub">${l.level === 'deep' ? 'Blocked until midnight, no extensions.' : l.level === 'timeout' ? `Blocked until midnight. ${S.limit_extra} more minutes after a 1 minute wait.` : `Blocked until midnight. You can take ${S.limit_extra} more minutes.`}</span></div>
+      <div class="line"><span class="k">Today</span><div class="meter2 ${full ? 'full' : ''}"><i style="width:${Math.min(100, used / cap * 100)}%"></i></div><span class="sub num">${dur(used)} of ${dur(cap)}</span></div></div>`;
+  };
+  return `<div class="head"><div><h1>Daily limits</h1><div class="sub">Give a list a daily allowance. When it runs out, the list is blocked until midnight.</div></div>
+      <button class="btn primary" data-act="new-lim">New limit</button></div>
+    <div class="grid">${S.limits.map(card).join('') || '<div class="card empty">No limits yet. Try 30 minutes a day of Social media.</div>'}</div>`;
+}
+
+const VIEWS = {home: ['Today', home], lists: ['Block lists', lists], schedules: ['Schedules', schedules], limits: ['Daily limits', limits]};
+
+function render(force) {
+  if (!S) return;
+  const sig = JSON.stringify([view, S.lists, S.allow, S.schedules, S.limits, S.blocks.map(b => [b.kind, b.id, b.level, Math.round(b.until), b.ending_at]),
+    S.locked, S.pass_left, S.limit_used, Math.floor(S.usage.screen / 20), Math.floor(S.usage.focus / 20), S.usage.stopped, S.usage.apps.length, S.usage.sites.length,
+    S.browsers, draft, arming, Math.floor(now() / 60)]);
+  const typing = document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && !$('#modal').contains(document.activeElement);
+  if (sig !== lastSig && (force || !typing)) {
+    lastSig = sig;
+    const main = $('main'), top = main.scrollTop;
+    $('#view').innerHTML = VIEWS[view][1]();
+    main.scrollTop = top;
+    $('#nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button class="nav ${k === view ? 'on' : ''}" data-act="go" data-v="${k}">${ICON[k]}${v[0]}${k === 'home' && S.blocks.length ? '<span class="dot" style="margin-left:auto"></span>' : k !== 'home' ? `<span class="count">${S[k].length}</span>` : ''}</button>`).join('');
+    const denied = S.browsers.filter(b => b.state === 'denied');
+    const deep = S.blocks.some(b => b.level === 'deep');
+    $('#foot').innerHTML =
+      (denied.length ? `<div class="note warn"><b>Website blocking is off for ${esc(denied.map(b => b.name).join(' and '))}.</b> Allow it in System Settings → Privacy &amp; Security → Automation.<br><button class="btn" style="margin-top:8px" data-act="open-settings">Open settings</button></div>` : '') +
+      (S.dry ? '<div class="note warn"><b>Test mode.</b> Nothing is being blocked.</div>' : '') +
+      `<div class="note"><b>Emergency pass</b><br>${S.pass_left ? 'One left this week. It ends every block at once.' : 'Used. A new one arrives Monday.'}
+        ${S.pass_left && deep ? `<br><button class="btn danger" style="margin-top:8px" data-act="pass">${arming === 'pass' ? 'Click again to use it' : 'Use pass'}</button>` : ''}</div>`;
+  }
+  tick();
+}
+function tick() {
+  if (!S) return;
+  const t = now();
+  document.querySelectorAll('[data-left]').forEach(el => el.textContent = clock(el.dataset.left - t));
+  const arc = $('#arc');
+  if (arc) { const c = +arc.dataset.c, f = Math.min(1, Math.max(0, (arc.dataset.until - t) / (arc.dataset.until - arc.dataset.since))); arc.setAttribute('stroke-dashoffset', c * (1 - f)); }
+}
+
+// ---------- app picker ----------
+async function openPicker(id) {
+  picker = {id, q: ''};
+  if (!APPS) APPS = await (await fetch('/api/apps', {headers: {'X-Token': T}})).json();
+  const l = listById(id);
+  $('#modal').innerHTML = `<div class="veil" data-act="close-picker"><div class="modal" data-stop>
+    <header><b>Apps to block in ${esc(l.name)}</b><input type="text" id="q" placeholder="Search apps" spellcheck="false"><button class="btn primary" data-act="close-picker">Done</button></header>
+    <div class="pick" id="pick"></div></div></div>`;
+  drawPicker(); $('#q').focus();
+  $('#q').addEventListener('input', e => { picker.q = e.target.value.toLowerCase(); drawPicker(); });
+}
+function drawPicker() {
+  const l = listById(picker.id); if (!l) return;
+  const on = new Set(l.apps.map(a => a.bundle));
+  $('#pick').innerHTML = APPS.filter(a => a.name.toLowerCase().includes(picker.q)).map(a =>
+    `<button class="${on.has(a.bundle) ? 'on' : ''}" data-act="toggle-app" data-bundle="${esc(a.bundle)}"><img loading="lazy" src="/icon?p=${encodeURIComponent(a.path)}&t=${T}" data-fallback="${esc(a.name)}"><span>${esc(a.name)}</span></button>`).join('') || '<div class="empty">No app with that name.</div>';
+}
+
+// ---------- actions ----------
+const saveDraft = () => localStorage.draft = JSON.stringify(draft);
+const saveList = (l, patch) => post('/api/list', Object.assign({}, l, patch));
+const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+function armed(key) { if (arming === key) { arming = null; return true; } arming = key; render(true); setTimeout(() => { if (arming === key) { arming = null; render(true); } }, 3000); return false; }
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.dataset.act === 'close-picker' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
+  const d = el.dataset, sch = S.schedules.find(x => x.id === d.id), lim = S.limits.find(x => x.id === d.id), lst = S.lists.find(x => x.id === d.id);
+  switch (d.act) {
+    case 'go': view = d.v; arming = null; $('main').scrollTop = 0; render(true); break;
+    case 'mins': draft.minutes = +d.m; saveDraft(); render(true); break;
+    case 'level': draft.level = d.lv; saveDraft(); render(true); break;
+    case 'draft-list': draft.list_ids = toggle(draft.list_ids, d.list); saveDraft(); render(true); break;
+    case 'start': await post('/api/session', draft); break;
+    case 'end': await post('/api/end', {kind: d.kind, id: d.id}); break;
+    case 'keep': await post('/api/keep', {kind: d.kind, id: d.id}); break;
+    case 'pass': if (armed('pass')) await post('/api/pass'); break;
+    case 'open-settings': await post('/api/open-settings'); break;
+    case 'new-list': if (await post('/api/list', {name: 'New list', sites: [], apps: []})) setTimeout(() => { $('main').scrollTop = 1e6; }, 0); break;
+    case 'del-list': if (armed('list' + d.id)) await post('/api/list/delete', {id: d.id}); break;
+    case 'add-site': await saveList(lst, {sites: [...lst.sites, d.site]}); break;
+    case 'del-site': await saveList(lst, {sites: lst.sites.filter(s => s !== d.site)}); break;
+    case 'del-app': await saveList(lst, {apps: lst.apps.filter(a => a.bundle !== d.bundle)}); break;
+    case 'del-allow': await post('/api/allow', {sites: S.allow.filter(s => s !== d.site)}); break;
+    case 'pick-apps': openPicker(d.id); break;
+    case 'close-picker': picker = null; $('#modal').innerHTML = ''; break;
+    case 'toggle-app': { const l = listById(picker.id), a = APPS.find(a => a.bundle === d.bundle);
+      await saveList(l, {apps: l.apps.some(x => x.bundle === a.bundle) ? l.apps.filter(x => x.bundle !== a.bundle) : [...l.apps, a]}); drawPicker(); break; }
+    case 'new-sch': await post('/api/schedule', {name: 'Work hours', days: [0, 1, 2, 3, 4], start: '09:00', end: '17:00', list_ids: S.lists[0] ? [S.lists[0].id] : [], level: 'normal', enabled: false}); toast('Added, switched off. Set it up, then switch it on.'); break;
+    case 'sch-toggle': await post('/api/schedule', Object.assign({}, sch, {enabled: !sch.enabled})); break;
+    case 'sch-day': await post('/api/schedule', Object.assign({}, sch, {days: toggle(sch.days, +d.d)})); break;
+    case 'sch-list': await post('/api/schedule', Object.assign({}, sch, {list_ids: toggle(sch.list_ids, d.list)})); break;
+    case 'del-sch': if (armed('sch' + d.id)) await post('/api/schedule/delete', {id: d.id}); break;
+    case 'new-lim': await post('/api/limit', {minutes: 30, list_ids: S.lists[0] ? [S.lists[0].id] : [], level: 'normal', enabled: false}); toast('Added, switched off. Set it up, then switch it on.'); break;
+    case 'lim-toggle': await post('/api/limit', Object.assign({}, lim, {enabled: !lim.enabled})); break;
+    case 'lim-list': await post('/api/limit', Object.assign({}, lim, {list_ids: toggle(lim.list_ids, d.list)})); break;
+    case 'del-lim': if (armed('lim' + d.id)) await post('/api/limit/delete', {id: d.id}); break;
+  }
+});
+document.addEventListener('change', async e => {
+  const el = e.target, d = el.dataset; if (!d.change) return;
+  const v = el.value.trim();
+  switch (d.change) {
+    case 'mins': draft.minutes = Math.max(1, Math.min(720, parseInt(v) || 25)); saveDraft(); render(true); break;
+    case 'list-name': await saveList(listById(d.id), {name: v}); break;
+    case 'add-site': if (v) { const l = listById(d.id); if (await saveList(l, {sites: [...l.sites, v]})) { const i = $(`[data-change="add-site"][data-id="${d.id}"]`); if (i) i.focus(); } } break;
+    case 'add-allow': if (v) await post('/api/allow', {sites: [...S.allow, v]}); break;
+    case 'sch': await post('/api/schedule', Object.assign({}, S.schedules.find(x => x.id === d.id), {[d.f]: v})); break;
+    case 'lim': await post('/api/limit', Object.assign({}, S.limits.find(x => x.id === d.id), {[d.f]: d.f === 'minutes' ? parseInt(v) || 30 : v})); break;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.id !== 'q') e.target.blur();
+  if (e.key === 'Escape' && picker) { picker = null; $('#modal').innerHTML = ''; }
+});
+
+load(true);
+setInterval(load, 2000);
+setInterval(tick, 250);
+</script>
+</body>
+</html>

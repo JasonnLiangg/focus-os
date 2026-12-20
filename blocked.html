@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blocked · Focus Lock</title>
+<style>
+:root{color-scheme:dark;--bg:#07070b;--text:#f5f4fa;--mute:#a09eb0;--mint:#7df9d0;--sky:#6fb6ff;--violet:#b48cff;
+  --display:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--text);display:grid;place-items:center;-webkit-font-smoothing:antialiased;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(40% 36% at 50% 30%,rgba(111,182,255,.16),transparent 70%),radial-gradient(34% 30% at 62% 44%,rgba(180,140,255,.12),transparent 70%)}
+.box{text-align:center;max-width:480px;padding:24px;position:relative}
+.mark{width:150px;height:150px;margin:0 auto 34px;position:relative;display:grid;place-items:center}
+.mark::before{content:"";position:absolute;width:120px;height:120px;border-radius:50%;background:conic-gradient(var(--mint),var(--sky),var(--violet),#ff9ad5,var(--mint));filter:blur(28px);opacity:.8;animation:spin 14s linear infinite}
+.mark i{width:104px;height:104px;border-radius:50%;position:relative;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,0) 30%),conic-gradient(from 140deg,var(--mint),var(--sky),var(--violet),#ff9ad5,var(--mint));box-shadow:inset 0 -12px 28px rgba(10,8,40,.55),inset 0 0 0 1px rgba(255,255,255,.25)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mark::before{animation:none}}
+h1{font:700 30px/1.15 var(--display);letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+p{color:var(--mute);margin:0}
+.time{font:700 68px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:34px 0 8px}
+.time+p{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.tag{display:inline-block;margin-top:24px;background:linear-gradient(120deg,var(--mint),var(--sky) 50%,var(--violet));color:#0b0b10;font-weight:650;font-size:13px;border-radius:999px;padding:6px 14px}
+a.go{display:inline-block;margin-top:28px;background:#fff;color:#0b0b10;text-decoration:none;font:650 16px var(--display);border-radius:999px;padding:13px 28px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="mark"><i></i></div>
+  <h1 id="title">This site is blocked</h1>
+  <p id="sub">Back to what you sat down to do.</p>
+  <div id="body"></div>
+</div>
+<script>
+const q = new URLSearchParams(location.search), url = q.get('u') || '', host = q.get('d') || 'This site';
+const LEVEL = {normal: 'Normal', timeout: 'Timeout', deep: 'Deep Focus'};
+let until = 0;
+document.getElementById('title').textContent = host + ' is blocked';
+function clock(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+function draw() { const t = document.getElementById('time'); if (t) t.textContent = clock(until - Date.now() / 1000); }
+async function check() {
+  let s;
+  try { s = await (await fetch('/api/public?u=' + encodeURIComponent(url))).json(); } catch (e) { return; }
+  const body = document.getElementById('body');
+  if (s.blocked) {
+    until = Date.now() / 1000 + s.left;
+    if (!document.getElementById('time')) body.innerHTML = '<div class="time" id="time"></div><p>' + (s.kind === 'limit' ? 'until midnight' : 'left') + '</p><span class="tag" id="tag"></span>';
+    document.getElementById('tag').textContent = s.name + ' · ' + (LEVEL[s.level] || '');
+    draw();
+  } else {
+    document.getElementById('title').textContent = 'The block has ended';
+    document.getElementById('sub').textContent = host + ' is open again.';
+    body.innerHTML = '';
+    if (/^https?:\/\//i.test(url)) { const a = document.createElement('a'); a.className = 'go'; a.href = url; a.textContent = 'Continue to ' + host; body.appendChild(a); }
+  }
+}
+check(); setInterval(check, 5000); setInterval(draw, 500);
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+#!/bin/zsh
+# Installs Focus Lock for this Mac user: copies the app to ~/.local/share/focus-lock/app, builds
+# ~/Applications/Focus Lock.app, starts the background part (and at every login), adds a Desktop shortcut.
+# Run again after changing any file in this folder. Uninstall: ./install.sh --uninstall
+set -e
+SRC="$(cd "$(dirname "$0")" && pwd)"
+DATA="$HOME/.local/share/focus-lock"
+RUN="$DATA/app"
+VENV="$DATA/venv"
+APP="$HOME/Applications/Focus Lock.app"
+LABEL="local.focus-lock.agent"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+
+if [[ "$1" == "--uninstall" ]]; then
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+  rm -f "$PLIST" "$HOME/Desktop/Focus Lock"
+  rm -rf "$APP"
+  echo "Focus Lock is off and removed. Your settings and screen-time history are still in $DATA (delete that folder to remove them)."
+  exit 0
+fi
+
+mkdir -p "$RUN" "$HOME/Applications" "$HOME/Library/LaunchAgents"
+cp "$SRC"/{agent.py,app.py,engine.py,app.html,blocked.html,icon.png} "$RUN/"
+
+if [[ ! -x "$VENV/bin/python" ]]; then
+  PY=""
+  for c in /opt/anaconda3/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 python3.13 python3.12 python3.11 python3.10 python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then PY="$c"; break; fi
+  done
+  if [[ -z "$PY" ]]; then echo "Focus Lock needs Python 3.10 or newer. Install it from python.org, then run this again."; exit 1; fi
+  "$PY" -m venv "$VENV"
+  "$VENV/bin/pip" install -q pywebview
+fi
+
+# The background part: started now, at every login, and again if it ever stops.
+cat > "$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key><array><string>$VENV/bin/python</string><string>$RUN/agent.py</string></array>
+  <key>WorkingDirectory</key><string>$RUN</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>2</integer>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+  <key>StandardOutPath</key><string>$DATA/agent.log</string>
+  <key>StandardErrorPath</key><string>$DATA/agent.log</string>
+</dict></plist>
+PLIST
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+sleep 1
+: > "$DATA/agent.log"
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
+
+TMP=$(mktemp -d)
+cat > "$TMP/launcher.applescript" <<APPLESCRIPT
+on run
+	do shell script "cd '$RUN' && nohup '$VENV/bin/python' app.py > '$DATA/app.log' 2>&1 &"
+end run
+APPLESCRIPT
+rm -rf "$APP"
+osacompile -o "$APP" "$TMP/launcher.applescript"
+
+mkdir "$TMP/icon.iconset"
+for s in 16 32 64 128 256 512; do
+  sips -z $s $s "$SRC/icon.png" --out "$TMP/icon.iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$SRC/icon.png" --out "$TMP/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$TMP/icon.iconset" -o "$APP/Contents/Resources/$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$APP/Contents/Info.plist").icns"
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
+rm -f "$APP/Contents/Resources/Assets.car"
+codesign --force --deep -s - "$APP" 2>/dev/null
+touch "$APP"
+rm -rf "$TMP"
+
+if [[ ! -e "$HOME/Desktop/Focus Lock" ]]; then
+  osascript -e "tell application \"Finder\" to make alias file to POSIX file \"$APP\" at desktop" >/dev/null 2>&1 || true
+fi
+echo "Installed: $APP"
