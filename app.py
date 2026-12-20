@@ -69,7 +69,7 @@ def main():
             NSApplication.sharedApplication().setApplicationIconImage_(icon)
     except Exception:
         pass
-    webview.create_window("Focus OS", f"{URL}/?t={token}", width=1180, height=820, min_size=(900, 600))
+    webview.create_window("Focus OS", f"{URL}/?t={token}", width=1180, height=760, min_size=(1000, 600))
     webview.start()
 
 

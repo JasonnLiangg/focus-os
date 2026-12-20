@@ -14,12 +14,13 @@ This builds **Focus OS** in `~/Applications`, puts a shortcut on the Desktop, an
 Remove it with `./install.sh --uninstall`.
 
 ## Use
-- **Today**: start a focus session (how long, which lists, how strict), see the countdown, and today's screen time, focused time, most used apps and sites, and the last 7 days.
+- **Focus**: drag the dial (or use the presets, 30 minutes to 4 hours) to set the length, tick what gets blocked, choose whether it can be ended early, and start. Every list is ticked unless you untick it, so a new list is included by itself.
 - **Block lists**: groups of websites and apps. A site entry covers the whole site (`youtube.com`, including `m.youtube.com`) or one part of it (`youtube.com/shorts`). **Always allowed** keeps a page open even when a list blocks its site.
-- **Schedules**: blocks that switch on by themselves on set days and times. A schedule can run past midnight.
-- **Daily limits**: a daily allowance for a list. When it runs out the list is blocked until midnight.
-- **How strict**: *Normal* ends whenever you like. *Timeout* makes you wait a minute first. *Deep Focus* can't be ended early, its lists can only be added to, and it can't be edited while it runs.
-- **Emergency pass**: one a week. Ends every block that is running, Deep Focus included.
+- **Schedules**: a week calendar. Drag on a day to add a block, drag a block to move it, drag its bottom edge to resize, click it to change days, lists or strictness. A schedule can run past midnight.
+- **Limits**: a daily allowance for a list. When it runs out the list is blocked until midnight.
+- **Can you end it early?** *Yes* ends whenever you like. *After 1 min* makes you wait a minute first. *No, lock it* can't be ended early: its lists can only be added to, and it can't be edited while it runs. In the code these are `normal`, `timeout` and `deep`.
+- **Emergency pass**: one a week. Ends every block that is running, locked ones included.
+- **Colour**: four colours for the dial and accents, top right.
 
 A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front, with a notification.
 
@@ -27,13 +28,13 @@ A blocked website is replaced by a block screen with the time left. A blocked ap
 - Websites are blocked in Chrome, Safari, Brave, Edge and Arc. Other browsers aren't seen; block them as apps.
 - Only the tab showing in each window is checked, about once a second.
 - Screen time stops counting after 5 minutes without touching the keyboard or mouse.
-- Deep Focus is built to stop an impulse, not a determined person with Terminal: stopping the background part (`./install.sh --uninstall`) ends the blocking.
+- A locked block is built to stop an impulse, not a determined person with Terminal: stopping the background part (`./install.sh --uninstall`) ends the blocking.
 
 ## Change it
 Edit files here, then run `./install.sh`. The app runs from a copy in `~/.local/share/focus-os/app`.
 
-- `engine.py`: the rules. What is saved, what is blocked at a given moment, how blocks end, what Deep Focus locks. No Mac code; `python3 test_engine.py` checks it.
-- `agent.py`: the background part. Once a second: front app, browser pages, screen time, hiding apps, sending pages to the block screen. Also the local server (port 8797) behind the window; every button lands in `change()`, where Deep Focus is enforced.
+- `engine.py`: the rules. What is saved, what is blocked at a given moment, how blocks end, what a locked block stops you changing. No Mac code; `python3 test_engine.py` checks it.
+- `agent.py`: the background part. Once a second: front app, browser pages, screen time, hiding apps, sending pages to the block screen. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
 - `app.py`: the window (pywebview). Closing it doesn't stop blocking.
 - `app.html`: the interface. `blocked.html`: the block screen. Both follow the Mac's light or dark setting.
 - `install.sh`: copies the app, creates the Python environment, registers the background part with macOS (`~/Library/LaunchAgents/local.focus-os.agent.plist`), builds the app icon and shortcut.

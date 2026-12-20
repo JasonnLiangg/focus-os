@@ -359,7 +359,7 @@ def state():
         for a in apps[:12]:
             a["path"] = paths.get(a["bundle"], "")
         return {
-            "now": now, "dry": DRY,
+            "now": now, "dry": DRY, "theme": cfg.get("theme", "amber"),
             "lists": cfg["lists"], "allow": cfg["allow"], "schedules": cfg["schedules"], "limits": cfg["limits"],
             "blocks": blocks, "locked": engine.locked(cfg, blocks), "pass_left": engine.pass_left(cfg, now),
             "limit_used": {l["id"]: round(engine.limit_used(cfg, l, today)) for l in cfg["limits"]},
@@ -407,7 +407,7 @@ def change(path, d):
         today = usage.today(now)
         blocks = engine.active_blocks(cfg, today, now)
         lock = engine.locked(cfg, blocks)
-        deep_msg = "That's locked until the Deep Focus block ends."
+        deep_msg = "That can't be changed until the locked block ends."
 
         if path == "/api/session":
             if cfg.get("session") and cfg["session"]["start"] <= now < cfg["session"]["end"]:
@@ -428,7 +428,11 @@ def change(path, d):
             if path == "/api/keep":
                 engine.keep_going(cfg, block)
             elif engine.request_end(cfg, block, now) == "locked":
-                raise Refused("Deep Focus can't be ended early.")
+                raise Refused("This block is locked, so it can't be ended early.")
+
+        elif path == "/api/theme":
+            if d.get("theme") in ("amber", "ice", "iris", "spectrum"):
+                cfg["theme"] = d["theme"]
 
         elif path == "/api/pass":
             if not engine.use_pass(cfg, today, now):
@@ -439,7 +443,7 @@ def change(path, d):
             old = find(cfg["lists"], d.get("id"))
             if old:
                 if old["id"] in lock["lists"] and engine.loosens(old, new):
-                    raise Refused("This list is in a Deep Focus block. You can add to it, not remove from it.")
+                    raise Refused("This list is in a locked block. You can add to it, not remove from it.")
                 old.update(new)
             else:
                 cfg["lists"].append(dict(new, id=engine.new_id()))
@@ -458,7 +462,7 @@ def change(path, d):
                 if c and c not in new:
                     new.append(c)
             if lock["any"] and set(new) - set(cfg["allow"]):
-                raise Refused("You can't allow more sites while a Deep Focus block is running.")
+                raise Refused("You can't allow more sites while a locked block is running.")
             cfg["allow"] = new
 
         elif path in ("/api/schedule", "/api/limit"):
@@ -492,9 +496,11 @@ def public_status(url):
         blocks = engine.active_blocks(store.cfg, usage.today(now), now)
         _, site_rules = engine.blocked_now(store.cfg, blocks)
         block, host = engine.site_block(store.cfg, site_rules, url)
+        theme = store.cfg.get("theme", "amber")
     if not block:
-        return {"blocked": False, "host": host}
+        return {"blocked": False, "host": host, "theme": theme}
     return {"blocked": True, "host": host, "left": round(block["until"] - now), "name": block["name"],
+            "theme": theme, "total": round(block["until"] - block["since"]) if block["kind"] != "limit" else 0,
             "level": block["level"], "kind": block["kind"]}
 
 

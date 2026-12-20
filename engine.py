@@ -123,6 +123,7 @@ class Store:
         c.setdefault("limits", [])
         c.setdefault("passes", [])
         c.setdefault("history", [])
+        c.setdefault("theme", "amber")
         self.save()
 
     def save(self):
