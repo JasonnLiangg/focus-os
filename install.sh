@@ -1,21 +1,21 @@
 #!/bin/zsh
-# Installs Focus Lock for this Mac user: copies the app to ~/.local/share/focus-lock/app, builds
-# ~/Applications/Focus Lock.app, starts the background part (and at every login), adds a Desktop shortcut.
+# Installs Focus OS for this Mac user: copies the app to ~/.local/share/focus-os/app, builds
+# ~/Applications/Focus OS.app, starts the background part (and at every login), adds a Desktop shortcut.
 # Run again after changing any file in this folder. Uninstall: ./install.sh --uninstall
 set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
-DATA="$HOME/.local/share/focus-lock"
+DATA="$HOME/.local/share/focus-os"
 RUN="$DATA/app"
 VENV="$DATA/venv"
-APP="$HOME/Applications/Focus Lock.app"
-LABEL="local.focus-lock.agent"
+APP="$HOME/Applications/Focus OS.app"
+LABEL="local.focus-os.agent"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 if [[ "$1" == "--uninstall" ]]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-  rm -f "$PLIST" "$HOME/Desktop/Focus Lock"
+  rm -f "$PLIST" "$HOME/Desktop/Focus OS"
   rm -rf "$APP"
-  echo "Focus Lock is off and removed. Your settings and screen-time history are still in $DATA (delete that folder to remove them)."
+  echo "Focus OS is off and removed. Your settings and screen-time history are still in $DATA (delete that folder to remove them)."
   exit 0
 fi
 
@@ -27,7 +27,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   for c in /opt/anaconda3/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 python3.13 python3.12 python3.11 python3.10 python3; do
     if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then PY="$c"; break; fi
   done
-  if [[ -z "$PY" ]]; then echo "Focus Lock needs Python 3.10 or newer. Install it from python.org, then run this again."; exit 1; fi
+  if [[ -z "$PY" ]]; then echo "Focus OS needs Python 3.10 or newer. Install it from python.org, then run this again."; exit 1; fi
   "$PY" -m venv "$VENV"
   "$VENV/bin/pip" install -q pywebview
 fi
@@ -74,7 +74,7 @@ codesign --force --deep -s - "$APP" 2>/dev/null
 touch "$APP"
 rm -rf "$TMP"
 
-if [[ ! -e "$HOME/Desktop/Focus Lock" ]]; then
+if [[ ! -e "$HOME/Desktop/Focus OS" ]]; then
   osascript -e "tell application \"Finder\" to make alias file to POSIX file \"$APP\" at desktop" >/dev/null 2>&1 || true
 fi
 echo "Installed: $APP"

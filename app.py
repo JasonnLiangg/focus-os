@@ -1,4 +1,4 @@
-"""Focus Lock: the window. The blocking itself runs in agent.py, which keeps going when this is closed."""
+"""Focus OS: the window. The blocking itself runs in agent.py, which keeps going when this is closed."""
 import fcntl
 import os
 import subprocess
@@ -7,10 +7,10 @@ import time
 import urllib.request
 from pathlib import Path
 
-DATA = Path(os.environ.get("FOCUS_LOCK_DATA", Path.home() / ".local/share/focus-lock"))
-PORT = int(os.environ.get("FOCUS_LOCK_PORT", 8797))
+DATA = Path(os.environ.get("FOCUS_OS_DATA", Path.home() / ".local/share/focus-os"))
+PORT = int(os.environ.get("FOCUS_OS_PORT", 8797))
 URL = f"http://127.0.0.1:{PORT}"
-LABEL = "local.focus-lock.agent"
+LABEL = "local.focus-os.agent"
 
 
 def agent_up():
@@ -53,23 +53,23 @@ def main():
 
     import webview
     if not wait_for_agent():
-        webview.create_window("Focus Lock", html="<body style='font:15px -apple-system;padding:40px'><b>Focus Lock's background part isn't running.</b>"
+        webview.create_window("Focus OS", html="<body style='font:15px -apple-system;padding:40px'><b>Focus OS's background part isn't running.</b>"
                               "<p>Run install.sh again, then reopen the app.</p></body>", width=520, height=220)
         webview.start()
         return
     token = (DATA / "token").read_text().strip()
-    try:                                   # Dock and menu bar say Focus Lock, not Python
+    try:                                   # Dock and menu bar say Focus OS, not Python
         from AppKit import NSApplication, NSImage
         from Foundation import NSBundle
         info = NSBundle.mainBundle().localizedInfoDictionary() or NSBundle.mainBundle().infoDictionary()
         if info is not None:
-            info["CFBundleName"] = "Focus Lock"
+            info["CFBundleName"] = "Focus OS"
         icon = NSImage.alloc().initWithContentsOfFile_(str(Path(__file__).parent / "icon.png"))
         if icon:
             NSApplication.sharedApplication().setApplicationIconImage_(icon)
     except Exception:
         pass
-    webview.create_window("Focus Lock", f"{URL}/?t={token}", width=1180, height=820, min_size=(900, 600))
+    webview.create_window("Focus OS", f"{URL}/?t={token}", width=1180, height=820, min_size=(900, 600))
     webview.start()
 
 

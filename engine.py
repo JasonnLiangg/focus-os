@@ -1,4 +1,4 @@
-"""Focus Lock: the rules. What is saved, and what is blocked right now.
+"""Focus OS: the rules. What is saved, and what is blocked right now.
 
 No Mac-specific code in here, so it can be tested on its own (test_engine.py).
 Times are local wall-clock; `now` is always passed in so tests can pick the moment.

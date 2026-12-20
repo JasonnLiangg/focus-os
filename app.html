@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Focus Lock</title>
+<title>Focus OS</title>
 <style>
 /* One dark world: near-black, glass cards, an aurora (mint → sky → violet) used only for what is live. */
 :root{
@@ -173,7 +173,7 @@ input[type=number]{width:74px}
 </head>
 <body>
 <aside>
-  <div class="brand"><div class="logo"><i></i></div>Focus Lock</div>
+  <div class="brand"><div class="logo"><i></i></div>Focus OS</div>
   <div id="nav"></div>
   <div class="side-foot" id="foot"></div>
 </aside>
@@ -213,7 +213,7 @@ async function load(force) {
     S.skew = Date.now() / 1000 - S.now;
     render(force);
   } catch (e) {
-    if (!S) $('#view').innerHTML = '<div class="card"><b>Focus Lock is starting…</b><div class="sub">If this stays, quit the app and open it again.</div></div>';
+    if (!S) $('#view').innerHTML = '<div class="card"><b>Focus OS is starting…</b><div class="sub">If this stays, quit the app and open it again.</div></div>';
   }
 }
 async function post(path, body) {

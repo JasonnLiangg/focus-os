@@ -1,10 +1,10 @@
-"""Focus Lock: the background part. Always running (macOS starts it at login and restarts it if it stops).
+"""Focus OS: the background part. Always running (macOS starts it at login and restarts it if it stops).
 
 Once a second it looks at which app is in front and which page each browser window shows, counts
 screen time, and while a block is in force hides blocked apps and sends blocked pages to the block screen.
 It also serves the app window (app.html) and the block screen (blocked.html) on 127.0.0.1.
 
-Env for testing: FOCUS_LOCK_DATA (data folder), FOCUS_LOCK_PORT, FOCUS_LOCK_DRY=1 (serve only: no
+Env for testing: FOCUS_OS_DATA (data folder), FOCUS_OS_PORT, FOCUS_OS_DRY=1 (serve only: no
 blocking, no tracking, no questions to the browsers).
 """
 import hashlib
@@ -26,9 +26,9 @@ from urllib.parse import parse_qs, quote, urlparse
 import engine
 
 HERE = Path(__file__).parent
-DATA = Path(os.environ.get("FOCUS_LOCK_DATA", Path.home() / ".local/share/focus-lock"))
-PORT = int(os.environ.get("FOCUS_LOCK_PORT", 8797))
-DRY = bool(os.environ.get("FOCUS_LOCK_DRY"))
+DATA = Path(os.environ.get("FOCUS_OS_DATA", Path.home() / ".local/share/focus-os"))
+PORT = int(os.environ.get("FOCUS_OS_PORT", 8797))
+DRY = bool(os.environ.get("FOCUS_OS_DRY"))
 URL = f"http://127.0.0.1:{PORT}"
 TOKEN_FILE = DATA / "token"
 IDLE_AFTER = 300            # no keyboard or mouse for this long: stop counting screen time
@@ -156,7 +156,7 @@ end timeout'''
 
 def notify(text):
     try:
-        subprocess.Popen(["osascript", "-e", f'display notification {as_text(text)} with title "Focus Lock"'],
+        subprocess.Popen(["osascript", "-e", f'display notification {as_text(text)} with title "Focus OS"'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         pass
@@ -533,7 +533,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/public":
             return self.send(200, public_status((q.get("u") or [""])[0]))
         if not self.authed(q):
-            return self.send(403, {"error": "Open Focus Lock from its app icon."})
+            return self.send(403, {"error": "Open Focus OS from its app icon."})
         if u.path == "/":
             return self.send(200, (HERE / "app.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/state":
@@ -580,7 +580,7 @@ def main():
     Quartz.CGBitmapContextCreate, Quartz.CGContextDrawImage, Quartz.CGBitmapContextCreateImage
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    log(f"Focus Lock agent on {URL}" + (" (dry run)" if DRY else ""))
+    log(f"Focus OS agent on {URL}" + (" (dry run)" if DRY else ""))
 
     def stop(*_):
         usage.flush()
