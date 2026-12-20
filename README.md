@@ -2,6 +2,16 @@
 
 A Mac app that blocks distracting websites and apps while you work, and counts your screen time. Runs only on your Mac: nothing is sent anywhere, no account.
 
+![Focus: set the length, pick what gets blocked, start](screenshots/focus.png)
+
+| | |
+|---|---|
+| ![A focus session running](screenshots/session.png) | ![The block screen](screenshots/blocked.png) |
+| ![Schedules on a week calendar](screenshots/schedules.png) | ![Block lists of websites and apps](screenshots/block-lists.png) |
+| ![Daily limits](screenshots/limits.png) | ![Screen time](screenshots/screen-time.png) |
+
+The pictures show sample data.
+
 ## Install
 Needs macOS 13 or newer and Python 3.10 or newer.
 
