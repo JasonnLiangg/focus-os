@@ -4,47 +4,47 @@
 <meta charset="utf-8">
 <title>Blocked by Focus OS</title>
 <style>
-:root{color-scheme:dark;--accent:#ffb347;--on-accent:#140c00;--text:#f4f2ee;--mute:#9b978f;--num:"DIN Alternate","DIN Condensed","SF Mono",ui-monospace,monospace}
-:root[data-theme="ice"]{--accent:#a6dcff;--on-accent:#00131f}
-:root[data-theme="iris"]{--accent:#b09cff;--on-accent:#0c0524}
-:root[data-theme="spectrum"]{--accent:#f4f2ee;--on-accent:#000}
+:root{color-scheme:dark;--a1:#5fb0ff;--a2:#a884ff;--text:#f5f5fa;--mute:#a3a2b5;--display:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+@property --p{syntax:'<angle>';inherits:true;initial-value:360deg}
 html,body{height:100%;margin:0}
 body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;background:#000;color:var(--text);display:grid;place-items:center;-webkit-font-smoothing:antialiased}
-.wrap{display:flex;align-items:center;gap:56px;padding:32px;max-width:900px}
-.dial{position:relative;width:min(340px,60vh);aspect-ratio:1;flex:none}
-.dial::before{content:"";position:absolute;inset:-18%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 12%,transparent),transparent 72%)}
-svg{width:100%;height:100%;display:block;overflow:visible;position:relative}
-.off line{stroke:#2b2b2b} .on{filter:drop-shadow(0 0 5px var(--accent))} .on line{stroke:var(--accent);opacity:0}
-.read{position:absolute;inset:0;display:grid;place-items:center;font:700 clamp(44px,11vh,76px)/1 var(--num);font-variant-numeric:tabular-nums}
-h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:0 0 10px;font-weight:600;overflow-wrap:anywhere}
-p{color:var(--mute);margin:0;max-width:36ch}
-a.go{display:inline-block;margin-top:22px;background:var(--accent);color:var(--on-accent);text-decoration:none;font-weight:600;border-radius:8px;padding:11px 18px}
-@media (max-width:700px){.wrap{flex-direction:column;gap:28px;text-align:center}}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:30px;padding:32px;text-align:center;max-width:520px}
+.orb{--p:360deg;position:relative;width:min(250px,42vh);aspect-ratio:1;transition:--p .7s}
+.aura{position:absolute;inset:-26%;border-radius:50%;background:radial-gradient(closest-side,rgba(120,140,255,.75) 40%,rgba(150,120,255,.3) 62%,transparent 78%);animation:breathe 5s ease-in-out infinite}
+.track{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 9px rgba(255,255,255,.07)}
+.band{position:absolute;inset:0;border-radius:50%;filter:drop-shadow(0 0 7px rgba(130,150,255,.75));
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)),conic-gradient(#000 var(--p),transparent 0);-webkit-mask-composite:source-in;
+  mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)),conic-gradient(#000 var(--p),transparent 0);mask-composite:intersect}
+.band i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--a1),var(--a2),var(--a1));animation:spin 14s linear infinite}
+.ball{position:absolute;inset:24px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#0a0c26;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 -26px 46px rgba(0,0,0,.55),0 0 40px rgba(120,140,255,.3)}
+.ball::before{content:"";position:absolute;inset:-25%;border-radius:50%;background:conic-gradient(from 40deg,rgba(95,176,255,.95),rgba(168,132,255,.9),rgba(20,24,70,.2),rgba(95,176,255,.95));filter:blur(26px);animation:spin 20s linear infinite reverse}
+.ball::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 31% 21%,rgba(255,255,255,.6),rgba(255,255,255,0) 27%),radial-gradient(circle at 50% 62%,rgba(4,5,22,.62),rgba(4,5,22,.2) 62%,transparent 78%)}
+#time{position:relative;z-index:1;font:700 clamp(38px,8.5vh,56px)/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 2px 14px rgba(0,0,30,.7)}
+@keyframes spin{to{transform:rotate(360deg)}} @keyframes breathe{50%{transform:scale(1.08);opacity:.8}}
+@media (prefers-reduced-motion:reduce){.orb *,.orb *::before{animation:none!important}}
+h1{font:700 30px/1.15 var(--display);letter-spacing:-.02em;margin:0 0 10px;overflow-wrap:anywhere}
+p{color:var(--mute);margin:0}
+a.go{display:inline-block;margin-top:22px;background:linear-gradient(120deg,var(--a1),var(--a2));color:#06061a;text-decoration:none;font:700 16px var(--display);border-radius:999px;padding:13px 28px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="dial"><svg id="dial" viewBox="-230 -230 460 460"></svg><div class="read" id="time"></div></div>
+  <div class="orb" id="orb"><div class="aura"></div><div class="track"></div><div class="band"><i></i></div><div class="ball"><div id="time"></div></div></div>
   <div><h1 id="title"></h1><p id="sub"></p><div id="more"></div></div>
 </div>
 <script>
-const q = new URLSearchParams(location.search), url = q.get('u') || '', host = q.get('d') || 'This site', N = 120;
+const q = new URLSearchParams(location.search), url = q.get('u') || '', host = q.get('d') || 'This site';
 const LEVEL = {timeout: 'Ending it early takes a one minute wait.', deep: 'It is locked, so it cannot be ended early.'};
-let until = 0, total = 0, blocked = true, spectrum = false;
-(function () { let off = '', on = '';
-  for (let i = 0; i < N; i++) { const a = (i * 3 - 90) * Math.PI / 180, major = i % 5 === 0, r1 = major ? 178 : 190, r2 = 208;
-    const l = `<line x1="${(Math.cos(a) * r1).toFixed(2)}" y1="${(Math.sin(a) * r1).toFixed(2)}" x2="${(Math.cos(a) * r2).toFixed(2)}" y2="${(Math.sin(a) * r2).toFixed(2)}" stroke-width="${major ? 3 : 2}" stroke-linecap="round"`;
-    off += l + '/>'; on += l + ` data-i="${i}"/>`; }
-  document.getElementById('dial').innerHTML = `<g class="off">${off}</g><g class="on">${on}</g>`; })();
+let until = 0, total = 0, blocked = true;
 function clock(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
 function draw() {
-  const left = until - Date.now() / 1000, from = blocked ? (total ? Math.floor((1 - left / total) * N) : 0) : N;
+  const left = until - Date.now() / 1000;
   document.getElementById('time').textContent = blocked ? clock(left) : '0:00';
-  document.querySelectorAll('.on line').forEach(l => { const i = +l.dataset.i; l.style.opacity = i >= from ? 1 : 0; l.style.stroke = spectrum ? `hsl(${i * 3} 95% 66%)` : ''; });
+  document.getElementById('orb').style.setProperty('--p', (blocked ? (total ? Math.max(0, Math.min(1, left / total)) * 360 : 360) : 0) + 'deg');
 }
 async function check() {
   let s; try { s = await (await fetch('/api/public?u=' + encodeURIComponent(url))).json(); } catch (e) { return; }
-  document.documentElement.dataset.theme = s.theme || 'amber'; spectrum = s.theme === 'spectrum'; blocked = s.blocked;
+  blocked = s.blocked;
   const more = document.getElementById('more'); more.innerHTML = '';
   if (s.blocked) {
     until = Date.now() / 1000 + s.left; total = s.total;
@@ -59,5 +59,6 @@ async function check() {
 }
 check(); setInterval(check, 5000); setInterval(draw, 500);
 </script>
+
 </body>
 </html>

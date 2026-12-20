@@ -14,13 +14,12 @@ This builds **Focus OS** in `~/Applications`, puts a shortcut on the Desktop, an
 Remove it with `./install.sh --uninstall`.
 
 ## Use
-- **Focus**: drag the dial (or use the presets, 30 minutes to 4 hours) to set the length, tick what gets blocked, choose whether it can be ended early, and start. Every list is ticked unless you untick it, so a new list is included by itself.
+- **Focus**: drag the ring (or use the presets, 30 minutes to 4 hours) to set the length, tick what gets blocked, choose whether it can be ended early, and start. Every list is ticked unless you untick it, so a new list is included by itself.
 - **Block lists**: groups of websites and apps. A site entry covers the whole site (`youtube.com`, including `m.youtube.com`) or one part of it (`youtube.com/shorts`). **Always allowed** keeps a page open even when a list blocks its site.
 - **Schedules**: a week calendar. Drag on a day to add a block, drag a block to move it, drag its bottom edge to resize, click it to change days, lists or strictness. A schedule can run past midnight.
 - **Limits**: a daily allowance for a list. When it runs out the list is blocked until midnight.
 - **Can you end it early?** *Yes* ends whenever you like. *After 1 min* makes you wait a minute first. *No, lock it* can't be ended early: its lists can only be added to, and it can't be edited while it runs. In the code these are `normal`, `timeout` and `deep`.
 - **Emergency pass**: one a week. Ends every block that is running, locked ones included.
-- **Colour**: four colours for the dial and accents, top right.
 
 A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front, with a notification.
 
