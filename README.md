@@ -33,8 +33,9 @@ A blocked website is replaced by a block screen with the time left. A blocked ap
 Edit files here, then run `./install.sh`. The app runs from a copy in `~/.local/share/focus-os/app`.
 
 - `engine.py`: the rules. What is saved, what is blocked at a given moment, how blocks end, what a locked block stops you changing. No Mac code; `python3 test_engine.py` checks it.
-- `agent.py`: the background part. Once a second: front app, browser pages, screen time, hiding apps, sending pages to the block screen. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
+- `agent.py`: the background part. Once a second (four times a second while a block is on): front app, browser pages, screen time, hiding apps, sending pages to the block screen. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
 - `app.py`: the window (pywebview). Closing it doesn't stop blocking.
+- `overlay.py`: the block screen for an app. `agent.py` opens it (one at a time) when it hides a blocked app; it shows `blocked.html` with the app's name, and closes on its button or Esc.
 - `app.html`: the interface. `blocked.html`: the block screen. Both follow the Mac's light or dark setting.
 - `install.sh`: copies the app, creates the Python environment, registers the background part with macOS (`~/Library/LaunchAgents/local.focus-os.agent.plist`), builds the app icon and shortcut.
 - Test without touching the real app: `FOCUS_OS_DRY=1 FOCUS_OS_PORT=8791 FOCUS_OS_DATA=<temp folder> python agent.py` prints a URL to open in a browser. Nothing is blocked or counted in that mode.

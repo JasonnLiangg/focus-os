@@ -34,7 +34,11 @@ a.go{display:inline-block;margin-top:22px;background:linear-gradient(120deg,var(
   <div><h1 id="title"></h1><p id="sub"></p><div id="more"></div></div>
 </div>
 <script>
-const q = new URLSearchParams(location.search), url = q.get('u') || '', host = q.get('d') || 'This site';
+const q = new URLSearchParams(location.search), url = q.get('u') || '', app = q.get('app') || '', host = app ? (q.get('n') || 'This app') : (q.get('d') || 'This site');
+// an app's block screen is its own small window (overlay.py), so it needs a way to be put away
+function shut() { if (window.pywebview && pywebview.api) pywebview.api.close(); }
+function shutButton(text) { const a = document.createElement('a'); a.className = 'go'; a.href = '#'; a.textContent = text; a.onclick = e => { e.preventDefault(); shut(); }; return a; }
+if (app) document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 const LEVEL = {timeout: 'Ending it early takes a one minute wait.', deep: 'It is locked, so it cannot be ended early.'};
 let until = 0, total = 0, blocked = true;
 function clock(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
@@ -44,16 +48,18 @@ function draw() {
   document.getElementById('orb').style.setProperty('--p', (blocked ? (total ? Math.max(0, Math.min(1, left / total)) * 360 : 360) : 0) + 'deg');
 }
 async function check() {
-  let s; try { s = await (await fetch('/api/public?u=' + encodeURIComponent(url))).json(); } catch (e) { return; }
+  let s; try { s = await (await fetch('/api/public?u=' + encodeURIComponent(url) + '&app=' + encodeURIComponent(app))).json(); } catch (e) { return; }
   blocked = s.blocked;
   const more = document.getElementById('more'); more.innerHTML = '';
   if (s.blocked) {
     until = Date.now() / 1000 + s.left; total = s.total;
     document.getElementById('title').textContent = host + ' is blocked';
     document.getElementById('sub').textContent = (s.kind === 'limit' ? "Today's allowance for it has run out, so it is blocked until midnight. " : s.kind === 'schedule' ? 'A schedule is blocking it until the timer runs out. ' : 'Your focus session is blocking it until the timer runs out. ') + (LEVEL[s.level] || '');
+    if (app) more.appendChild(shutButton('Back to work'));
   } else {
     document.getElementById('title').textContent = host + ' is open again';
     document.getElementById('sub').textContent = 'The block has ended.';
+    if (app) more.appendChild(shutButton('Close'));
     if (/^https?:\/\//i.test(url)) { const a = document.createElement('a'); a.className = 'go'; a.href = url; a.textContent = 'Continue to ' + host; more.appendChild(a); }
   }
   draw();

@@ -154,6 +154,24 @@ end timeout'''
     run_script(src)
 
 
+_overlay = {"proc": None, "bundle": None}
+
+
+def show_app_block(bundle, name):
+    """Put the block screen up for a hidden app. One at a time: a second blocked app replaces the first."""
+    p = _overlay["proc"]
+    if p and p.poll() is None:
+        if _overlay["bundle"] == bundle:
+            return
+        p.terminate()
+    try:
+        _overlay["proc"] = subprocess.Popen([sys.executable, str(HERE / "overlay.py"), bundle, name],
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _overlay["bundle"] = bundle
+    except OSError as e:
+        log("block screen failed:", repr(e))
+
+
 def notify(text):
     try:
         subprocess.Popen(["osascript", "-e", f'display notification {as_text(text)} with title "Focus OS"'],
@@ -217,9 +235,9 @@ class Enforcer:
         if front and front["bundle"] in app_rules and front["bundle"] not in NEVER_BLOCK:
             block = app_rules[front["bundle"]]
             front["ref"].hide()
+            show_app_block(front["bundle"], front["name"])
             if self.once_in("app:" + front["bundle"], 15, now):
                 usage.add(now, "stopped", 1)
-                notify(f"{front['name']} is blocked for {left_text(block['until'] - now)} more.")
 
         # websites
         running = running_bundles()
@@ -489,13 +507,16 @@ def change(path, d):
     return state()
 
 
-def public_status(url):
-    """For the block screen: is this page still blocked, and for how long. Nothing else leaves here."""
+def public_status(url, app=""):
+    """For the block screen: is this page (or app) still blocked, and for how long. Nothing else leaves here."""
     now = time.time()
     with store.lock:
         blocks = engine.active_blocks(store.cfg, usage.today(now), now)
-        _, site_rules = engine.blocked_now(store.cfg, blocks)
-        block, host = engine.site_block(store.cfg, site_rules, url)
+        app_rules, site_rules = engine.blocked_now(store.cfg, blocks)
+        if app:
+            block, host = app_rules.get(app), ""
+        else:
+            block, host = engine.site_block(store.cfg, site_rules, url)
         theme = store.cfg.get("theme", "amber")
     if not block:
         return {"blocked": False, "host": host, "theme": theme}
@@ -537,7 +558,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/blocked":
             return self.send(200, (HERE / "blocked.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/public":
-            return self.send(200, public_status((q.get("u") or [""])[0]))
+            return self.send(200, public_status((q.get("u") or [""])[0], (q.get("app") or [""])[0]))
         if not self.authed(q):
             return self.send(403, {"error": "Open Focus OS from its app icon."})
         if u.path == "/":
@@ -608,7 +629,7 @@ def main():
             blocking = enforcer.tick()
         except Exception as e:      # one bad second must not stop the blocking
             log("tick failed:", repr(e))
-        pump(0.5 if blocking else 1.0)      # look twice as often while something is blocked
+        pump(0.25 if blocking else 1.0)     # look four times a second while something is blocked
 
 
 if __name__ == "__main__":
