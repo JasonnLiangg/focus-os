@@ -331,8 +331,10 @@ function onRing(e) {                      // true only on the ring band, not the
 }
 document.addEventListener('pointerdown', e => { if (view === 'home' && !e.target.closest('button') && !document.body.classList.contains('running') && onRing(e)) { dragging = true; dialPoint(e); e.preventDefault(); } });
 document.addEventListener('pointermove', e => { if (view === 'home') $('#dial').style.cursor = !document.body.classList.contains('running') && onRing(e) ? 'grab' : ''; });
-document.addEventListener('pointermove', e => { if (dragging) dialPoint(e); });
-document.addEventListener('pointerup', () => dragging = false);
+// the drag only lasts while the mouse button is really held: a release the page never hears about must not leave the ring following the mouse
+document.addEventListener('pointermove', e => { if (dragging && !(e.buttons & 1)) dragging = false; if (dragging) dialPoint(e); });
+['pointerup', 'pointercancel', 'mouseup'].forEach(n => document.addEventListener(n, () => dragging = false, true));
+window.addEventListener('blur', () => dragging = false);
 
 // ---------- views ----------
 function blockRow(b) {
@@ -430,6 +432,7 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('pointermove', e => {
   if (!drag) return;
+  if (!(e.buttons & 1)) { drag = null; lastSig = ''; render(true); return; }   // the release was missed: drop the drag
   if (Math.abs(e.clientY - drag.y0) > 4) drag.moved = true;
   if (!drag.moved) return;
   if (drag.mode === 'new') {
