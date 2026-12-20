@@ -6,8 +6,12 @@ A Mac app that blocks distracting websites and apps while you work, and counts y
 Needs macOS 13 or newer and Python 3.10 or newer.
 
 ```
+git clone https://github.com/JasonnLiangg/focus-os.git
+cd focus-os
 ./install.sh
 ```
+
+To update later: `git pull`, then `./install.sh` again.
 
 This builds **Focus OS** in `~/Applications`, puts a shortcut on the Desktop, and starts the background part (it also starts at every login). The first time, macOS asks whether "python" may control your browser: click **Allow**. Without it websites can't be blocked or counted (apps still can). To change it later: System Settings → Privacy & Security → Automation.
 
@@ -21,11 +25,11 @@ Remove it with `./install.sh --uninstall`.
 - **Can you end it early?** *Yes* ends whenever you like. *After 1 min* makes you wait a minute first. *No, lock it* can't be ended early: its lists can only be added to, and it can't be edited while it runs. In the code these are `normal`, `timeout` and `deep`.
 - **Emergency pass**: one a week. Ends every block that is running, locked ones included.
 
-A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front, with a notification.
+A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front and a block screen with the time left takes its place; it goes away when you switch to another app.
 
 ## Limits worth knowing
 - Websites are blocked in Chrome, Safari, Brave, Edge and Arc. Other browsers aren't seen; block them as apps.
-- Only the tab showing in each window is checked, about once a second.
+- Only the tab showing in each window is checked, four times a second while a block is on. A blocked site or app can flash for a moment before it is covered.
 - Screen time stops counting after 5 minutes without touching the keyboard or mouse.
 - A locked block is built to stop an impulse, not a determined person with Terminal: stopping the background part (`./install.sh --uninstall`) ends the blocking.
 
@@ -36,7 +40,7 @@ Edit files here, then run `./install.sh`. The app runs from a copy in `~/.local/
 - `agent.py`: the background part. Once a second (four times a second while a block is on): front app, browser pages, screen time, hiding apps, sending pages to the block screen. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
 - `app.py`: the window (pywebview). Closing it doesn't stop blocking.
 - `overlay.py`: the block screen for an app. `agent.py` opens it (one at a time) when it hides a blocked app; it shows `blocked.html` with the app's name, and `agent.py` closes it when another app comes to the front or the block ends (no button).
-- `app.html`: the interface. `blocked.html`: the block screen. Both follow the Mac's light or dark setting.
+- `app.html`: the interface. `blocked.html`: the block screen.
 - `install.sh`: copies the app, creates the Python environment, registers the background part with macOS (`~/Library/LaunchAgents/local.focus-os.agent.plist`), builds the app icon and shortcut.
 - Test without touching the real app: `FOCUS_OS_DRY=1 FOCUS_OS_PORT=8791 FOCUS_OS_DATA=<temp folder> python agent.py` prints a URL to open in a browser. Nothing is blocked or counted in that mode.
 
