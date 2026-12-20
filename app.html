@@ -81,9 +81,10 @@ button.tag:hover,button.chip:hover{border-color:var(--line2);color:var(--text)}
 /* ---------- Focus: the orb ---------- */
 #home{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px 32px 22px}
 .orb{--p:360deg;position:relative;width:min(270px,36vh);aspect-ratio:1;flex:none;transition:--p .7s cubic-bezier(.3,.8,.3,1)}
-body:not(.running) .orb{cursor:grab}
+
 .orb .aura{position:absolute;inset:-22%;border-radius:50%;background:radial-gradient(closest-side,rgba(120,140,255,.75) 40%,rgba(150,120,255,.3) 62%,transparent 78%);animation:breathe 6s ease-in-out infinite}
 body.running .orb .aura{animation-duration:3.8s;inset:-30%}
+.orb .aura{pointer-events:none}
 .orb .track{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 9px rgba(255,255,255,.07)}
 .orb .band{position:absolute;inset:0;border-radius:50%;filter:drop-shadow(0 0 7px rgba(130,150,255,.75));
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)),conic-gradient(#000 var(--p),transparent 0);-webkit-mask-composite:source-in;
@@ -98,13 +99,13 @@ body.running .orb .aura{animation-duration:3.8s;inset:-30%}
 .orb .lbl{font-size:12.5px;color:rgba(255,255,255,.78);margin-top:4px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes breathe{50%{transform:scale(1.08);opacity:.8}}
-.presets{display:flex;align-items:center;gap:5px}
+.presets{display:flex;align-items:center;gap:5px;position:relative;z-index:2}
 .presets button{font:600 13.5px var(--display);color:var(--mute);padding:6px 12px;border-radius:999px;border:1px solid transparent}
 .presets button:hover{color:var(--text);background:var(--card)}
 .presets button.on{color:#fff;border-color:transparent;background:linear-gradient(var(--card3),var(--card3)) padding-box,var(--grad) border-box}
 .presets .step{border-color:var(--line2);color:var(--text);margin:0 6px}
 body.running .presets{display:none}
-#side{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:640px;text-align:center}
+#side{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:640px;text-align:center;position:relative;z-index:2}
 .grp{display:flex;flex-direction:column;align-items:center;gap:8px}
 .grp .chips{justify-content:center}
 .start{border-radius:999px;padding:14px 38px;font:700 17px var(--display);color:#06061a;background:var(--grad);box-shadow:0 8px 34px rgba(120,140,255,.45),inset 0 1px 0 rgba(255,255,255,.45)}
@@ -221,7 +222,8 @@ body.running .presets{display:none}
 .edbody label{color:var(--mute);font-size:13px}
 .edbody .hint{margin:0 0 8px 106px;min-height:38px}
 .mf{display:flex;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#fff;color:#08080f;padding:9px 17px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:80vw}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#fff;color:#08080f;padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:80vw;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#toast.ok::before{content:"✓";display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:linear-gradient(120deg,var(--a1),var(--a2));color:#fff;font-size:11px;margin-right:9px;vertical-align:1px}
 #toast.show{opacity:1}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#25252e;border-radius:5px;border:2px solid #000}
 @media (prefers-reduced-motion:reduce){.orb *,.orb *::before{animation:none!important}}
@@ -261,9 +263,6 @@ const ICON = {
   limits: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="9" r="5"/><path d="M8 6.5V9l1.7 1.2M6.5 2h3"/></svg>',
   stats: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 13V9M8 13V3.5M12.5 13V6.5"/></svg>',
 };
-const POPULAR = ['instagram.com','tiktok.com','x.com','facebook.com','reddit.com','youtube.com','youtube.com/shorts','netflix.com',
-  'twitch.tv','linkedin.com','pinterest.com','snapchat.com','threads.com','discord.com','amazon.com','ebay.com','cnn.com','bbc.com',
-  'nytimes.com','news.google.com','espn.com','tumblr.com','primevideo.com'];
 const DAYS = ['M','T','W','T','F','S','S'], DAYNAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], HOUR = 22;
 
 let S = null, APPS = null, view = 'home', lastSig = '', picker = null, arming = null, sel = null, done = null, drag = null, editing = null;
@@ -292,7 +291,7 @@ async function post(path, body) {
   if (!r.ok) { toast(j.error || 'That did not work.'); await load(true); return false; }
   take(j); render(true); return true;
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200); }
+function toast(msg, ok) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('ok', !!ok); t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200); }
 const now = () => Date.now() / 1000 - (S ? S.skew : 0);
 
 // ---------- small pieces ----------
@@ -326,7 +325,12 @@ function dialPoint(e) {
   setMinutes(Math.round(a / 360 * 240 / 10) * 10 || 240);
 }
 let dragging = false;
-document.addEventListener('pointerdown', e => { if (e.target.closest('#dial') && !document.body.classList.contains('running')) { dragging = true; dialPoint(e); } });
+function onRing(e) {                      // true only on the ring band, not the orb's middle or the glow around it
+  const r = $('#dial').getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2);
+  return d > 0.8 && d < 1.06;
+}
+document.addEventListener('pointerdown', e => { if (view === 'home' && !e.target.closest('button') && !document.body.classList.contains('running') && onRing(e)) { dragging = true; dialPoint(e); e.preventDefault(); } });
+document.addEventListener('pointermove', e => { if (view === 'home') $('#dial').style.cursor = !document.body.classList.contains('running') && onRing(e) ? 'grab' : ''; });
 document.addEventListener('pointermove', e => { if (dragging) dialPoint(e); });
 document.addEventListener('pointerup', () => dragging = false);
 
@@ -370,13 +374,12 @@ function lists() {
       <div style="max-width:420px"><div class="addrow"><input type="text" placeholder="Add a site or page" data-change="add-allow" spellcheck="false" ${S.locked.any ? 'disabled title="Cannot be changed while a locked block is running"' : ''}></div>
       <div class="items">${S.allow.map(s => `<div>${siteIcon(s)}<span class="name">${esc(s)}</span><button class="del" data-act="del-allow" data-site="${esc(s)}">×</button></div>`).join('') || '<div class="none">Nothing here yet.</div>'}</div></div>`;
   } else {
-    const l = listById(sel), lock = S.locked.lists.includes(l.id), more = POPULAR.filter(p => !l.sites.includes(p)).slice(0, 9);
+    const l = listById(sel), lock = S.locked.lists.includes(l.id);
     detail = `<div class="top"><input class="bare" type="text" value="${esc(l.name)}" data-change="list-name" data-id="${l.id}" spellcheck="false">
         ${lock ? '<span class="pill deep">In a locked block: add only</span>' : `<button class="btn" data-act="del-list" data-id="${l.id}">${arming === 'list' + l.id ? 'Click again to delete' : 'Delete list'}</button>`}</div>
       <div class="cols"><div><h2>Websites (${l.sites.length})</h2>
           <div class="addrow"><input type="text" placeholder="Add a site, like youtube.com" data-change="add-site" data-id="${l.id}" spellcheck="false"></div>
-          <div class="items">${l.sites.map(s => `<div>${siteIcon(s)}<span class="name">${esc(s)}</span>${lock ? '' : `<button class="del" data-act="del-site" data-id="${l.id}" data-site="${esc(s)}">×</button>`}</div>`).join('') || '<div class="none">No websites yet.</div>'}</div>
-          ${more.length ? `<div class="sugg">Suggestions ${more.map(s => `<button data-act="add-site" data-id="${l.id}" data-site="${s}">${s}</button>`).join('')}</div>` : ''}</div>
+          <div class="items">${l.sites.map(s => `<div>${siteIcon(s)}<span class="name">${esc(s)}</span>${lock ? '' : `<button class="del" data-act="del-site" data-id="${l.id}" data-site="${esc(s)}">×</button>`}</div>`).join('') || '<div class="none">No websites yet.</div>'}</div></div>
         <div><h2>Apps (${l.apps.length}) <button class="btn" data-act="pick-apps" data-id="${l.id}">Choose apps</button></h2>
           <div class="items" style="margin-top:0">${l.apps.map(a => `<div>${appIcon(a)}<span class="name">${esc(a.name)}</span>${lock ? '' : `<button class="del" data-act="del-app" data-id="${l.id}" data-bundle="${esc(a.bundle)}">×</button>`}</div>`).join('') || '<div class="none">No apps yet. A blocked app is hidden the moment you open it.</div>'}</div></div></div>`;
   }
@@ -448,7 +451,7 @@ document.addEventListener('pointerup', async () => {
     render(true); openEditor({name: 'New schedule', days: [g.day], start: toHM(a), end: toHM(b), list_ids: all, level: 'deep', enabled: true});
   } else if (!g.moved || !g.preview) { render(true); openEditor(g.s); }
   else if (S.locked.schedules.includes(g.s.id)) { toast('This schedule is running and locked.'); render(true); }
-  else await post('/api/schedule', Object.assign({}, g.s, g.preview));
+  else if (await post('/api/schedule', Object.assign({}, g.s, g.preview))) { const n = S.schedules.find(x => x.id === g.s.id); toast(`${n.name} is now ${nice(n.start)} to ${nice(n.end)}`, 1); }
 });
 
 function limits() {
@@ -562,24 +565,25 @@ document.addEventListener('click', async e => {
     case 'pass': if (armed('pass')) await post('/api/pass'); break;
     case 'open-settings': await post('/api/open-settings'); break;
     case 'sel': sel = d.id; arming = null; render(true); break;
-    case 'new-list': { const before = new Set(S.lists.map(l => l.id)); if (await post('/api/list', {name: 'New list', sites: [], apps: []})) { const n = S.lists.find(l => !before.has(l.id)); if (n) { sel = n.id; render(true); const i = $('.detail .top input'); if (i) { i.focus(); i.select(); } } } break; }
-    case 'del-list': if (armed('list' + d.id)) await post('/api/list/delete', {id: d.id}); break;
-    case 'add-site': await saveList(lst, {sites: [...lst.sites, d.site]}); break;
-    case 'del-site': await saveList(lst, {sites: lst.sites.filter(s => s !== d.site)}); break;
-    case 'del-app': await saveList(lst, {apps: lst.apps.filter(a => a.bundle !== d.bundle)}); break;
-    case 'del-allow': await post('/api/allow', {sites: S.allow.filter(s => s !== d.site)}); break;
+    case 'new-list': { const before = new Set(S.lists.map(l => l.id)); if (await post('/api/list', {name: 'New list', sites: [], apps: []})) { const n = S.lists.find(l => !before.has(l.id)); if (n) { sel = n.id; render(true); toast('New list created. Give it a name.', 1); const i = $('.detail .top input'); if (i) { i.focus(); i.select(); } } } break; }
+    case 'del-list': if (armed('list' + d.id) && await post('/api/list/delete', {id: d.id})) toast(`Deleted ${lst.name}`, 1); break;
+    case 'del-site': if (await saveList(lst, {sites: lst.sites.filter(s => s !== d.site)})) toast(`Removed ${d.site} from ${lst.name}`, 1); break;
+    case 'del-app': { const a = lst.apps.find(a => a.bundle === d.bundle); if (await saveList(lst, {apps: lst.apps.filter(a => a.bundle !== d.bundle)})) toast(`Removed ${a ? a.name : 'app'} from ${lst.name}`, 1); break; }
+    case 'del-allow': if (await post('/api/allow', {sites: S.allow.filter(s => s !== d.site)})) toast(`Removed ${d.site} from Always allowed`, 1); break;
     case 'pick-apps': openPicker(d.id); break;
     case 'close-picker': picker = null; $('#modal').innerHTML = ''; break;
     case 'toggle-app': { const l = listById(picker.id), a = APPS.find(a => a.bundle === d.bundle);
-      await saveList(l, {apps: l.apps.some(x => x.bundle === a.bundle) ? l.apps.filter(x => x.bundle !== a.bundle) : [...l.apps, a]}); drawPicker(); break; }
+      const had = l.apps.some(x => x.bundle === a.bundle);
+      if (await saveList(l, {apps: had ? l.apps.filter(x => x.bundle !== a.bundle) : [...l.apps, a]})) toast(had ? `Removed ${a.name} from ${l.name}` : `Added ${a.name} to ${l.name}`, 1);
+      drawPicker(); break; }
     case 'new-sch': openEditor({name: 'Work hours', days: [0, 1, 2, 3, 4], start: '09:00', end: '17:00', list_ids: S.lists.map(l => l.id), level: 'deep', enabled: true}); break;
     case 'ed-on': readEditor(); editing.enabled = !editing.enabled; drawEditor(); break;
     case 'ed-day': readEditor(); editing.days = toggle(editing.days, +d.d).sort(); drawEditor(); break;
     case 'ed-list': readEditor(); editing.list_ids = toggle(editing.list_ids, d.list); drawEditor(); break;
     case 'ed-level': readEditor(); editing.level = d.lv; drawEditor(); break;
     case 'ed-cancel': arming = null; closeEditor(); break;
-    case 'ed-save': readEditor(); if (await post('/api/schedule', editing)) closeEditor(); break;
-    case 'ed-del': if (arming === 'ed') { arming = null; const id = editing.id; closeEditor(); await post('/api/schedule/delete', {id}); } else { readEditor(); arming = 'ed'; drawEditor(); } break;
+    case 'ed-save': readEditor(); if (await post('/api/schedule', editing)) { const n = editing.name; closeEditor(); toast(`Saved ${n}`, 1); } break;
+    case 'ed-del': if (arming === 'ed') { arming = null; const id = editing.id, n = editing.name; closeEditor(); if (await post('/api/schedule/delete', {id})) toast(`Deleted ${n}`, 1); } else { readEditor(); arming = 'ed'; drawEditor(); } break;
     case 'new-lim': await post('/api/limit', {minutes: 30, list_ids: S.lists[0] ? [S.lists[0].id] : [], level: 'normal', enabled: false}); toast('Added, switched off. Set it up, then switch it on.'); break;
     case 'lim-step': { const n = lim.minutes + +d.d; await post('/api/limit', Object.assign({}, lim, {minutes: n < 5 ? 5 : n === 20 && +d.d > 0 ? 15 : n})); break; }
     case 'lim-toggle': await post('/api/limit', Object.assign({}, lim, {enabled: !lim.enabled})); break;
@@ -591,9 +595,17 @@ document.addEventListener('change', async e => {
   const el = e.target, d = el.dataset; if (!d.change) return;
   const v = el.value.trim();
   switch (d.change) {
-    case 'list-name': await saveList(listById(d.id), {name: v}); break;
-    case 'add-site': if (v) { const l = listById(d.id); if (await saveList(l, {sites: [...l.sites, v]})) { const i = $('[data-change="add-site"]'); if (i) i.focus(); } } break;
-    case 'add-allow': if (v && await post('/api/allow', {sites: [...S.allow, v]})) { const i = $('[data-change="add-allow"]'); if (i) i.focus(); } break;
+    case 'list-name': if (v !== listById(d.id).name && await saveList(listById(d.id), {name: v})) toast(`Renamed to ${listById(d.id).name}`, 1); break;
+    case 'add-site': if (v) { const l = listById(d.id), n = l.sites.length;
+      if (await saveList(l, {sites: [...l.sites, v]})) { const l2 = listById(d.id);
+        if (l2.sites.length > n) toast(`Added ${l2.sites[l2.sites.length - 1]} to ${l2.name}`, 1);
+        else toast(v.includes('.') ? `${v} is already in ${l2.name}` : `"${v}" isn't a website address. Try something like youtube.com`);
+        const i = $('[data-change="add-site"]'); if (i) i.focus(); } } break;
+    case 'add-allow': if (v) { const n = S.allow.length;
+      if (await post('/api/allow', {sites: [...S.allow, v]})) {
+        if (S.allow.length > n) toast(`Added ${S.allow[S.allow.length - 1]} to Always allowed`, 1);
+        else toast(v.includes('.') ? `${v} is already allowed` : `"${v}" isn't a website address. Try something like youtube.com`);
+        const i = $('[data-change="add-allow"]'); if (i) i.focus(); } } break;
     case 'lim': await post('/api/limit', Object.assign({}, S.limits.find(x => x.id === d.id), {[d.f]: d.f === 'minutes' ? parseInt(v) || 30 : v})); break;
   }
 });
