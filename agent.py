@@ -168,8 +168,25 @@ def show_app_block(bundle, name):
         _overlay["proc"] = subprocess.Popen([sys.executable, str(HERE / "overlay.py"), bundle, name],
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         _overlay["bundle"] = bundle
+        _overlay["seen"] = False
     except OSError as e:
         log("block screen failed:", repr(e))
+
+
+def tidy_app_block(front, app_rules):
+    """The block screen has no button: it goes away when he moves on to another app, or when the block ends."""
+    p = _overlay["proc"]
+    if not p or p.poll() is not None:
+        return
+    if _overlay["bundle"] not in app_rules:
+        p.terminate()
+        return
+    if not front or front["bundle"] in app_rules:
+        return
+    if front["ref"].processIdentifier() == p.pid:
+        _overlay["seen"] = True              # it has come to the front; from here, leaving it closes it
+    elif _overlay.get("seen"):
+        p.terminate()
 
 
 def notify(text):
@@ -238,6 +255,7 @@ class Enforcer:
             show_app_block(front["bundle"], front["name"])
             if self.once_in("app:" + front["bundle"], 15, now):
                 usage.add(now, "stopped", 1)
+        tidy_app_block(front, app_rules)
 
         # websites
         running = running_bundles()

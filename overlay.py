@@ -1,19 +1,11 @@
-"""Focus OS: the block screen for an app. agent.py opens it when it hides a blocked app, so there is something to see."""
+"""Focus OS: the block screen for an app. agent.py opens it when it hides a blocked app, and closes it
+when another app comes to the front or the block ends."""
 import os
 import sys
 from pathlib import Path
 from urllib.parse import quote
 
 PORT = int(os.environ.get("FOCUS_OS_PORT", 8797))
-
-
-class Api:
-    def __init__(self):
-        self.window = None
-
-    def close(self):
-        if self.window:
-            self.window.destroy()
 
 
 def main():
@@ -30,10 +22,9 @@ def main():
             NSApplication.sharedApplication().setApplicationIconImage_(icon)
     except Exception:
         pass
-    api = Api()
-    api.window = webview.create_window(
+    webview.create_window(
         "Focus OS", f"http://127.0.0.1:{PORT}/blocked?app={quote(bundle)}&n={quote(name)}",
-        width=760, height=600, frameless=True, easy_drag=True, on_top=True, js_api=api, background_color="#000000")
+        width=760, height=600, frameless=True, easy_drag=True, on_top=True, background_color="#000000")
 
     def front():
         try:
