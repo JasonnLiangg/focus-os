@@ -43,6 +43,7 @@ BROWSERS = {
     "com.brave.Browser": ("Brave", "chrome"),
     "com.microsoft.edgemac": ("Microsoft Edge", "chrome"),
     "company.thebrowser.Browser": ("Arc", "chrome"),
+    "org.ginsbrowser.ginsbrowser": ("DICloak", "chrome"),   # DICloak's profile browser (GinsBrowser)
 }
 NEVER_BLOCK = {"com.apple.finder", "com.apple.loginwindow", "com.apple.systempreferences", "com.apple.dock"}
 APP_FOLDERS = ["/Applications", "/System/Applications", str(Path.home() / "Applications")]
