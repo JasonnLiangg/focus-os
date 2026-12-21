@@ -43,6 +43,12 @@ A blocked website is replaced by a block screen with the time left. A blocked ap
 - Screen time stops counting after 5 minutes without touching the keyboard or mouse.
 - A locked block is built to stop an impulse, not a determined person with Terminal: stopping the background part (`./install.sh --uninstall`) ends the blocking.
 
+## When a blocked page gets through
+1. Find out which browser the page was in from Jason, or from his screenshot. The app in front when you check later is not evidence: other browsers (such as DICloak's, which isn't his) can be in front by then.
+2. Read `agent.log` for `could not read <browser> error`, and check whether that browser has more than one copy running (`pgrep -fl "<browser>.app/Contents/MacOS"`). A second copy (another profile, or the research readers' hidden Chrome on port 9337) used to answer for all of them; each copy is now read by process.
+3. Test with a throwaway tab of a blocked site in that browser and wait for the block screen before calling it fixed.
+4. Never add a browser or app to what Focus OS watches or blocks unless Jason names it.
+
 ## Change it
 Edit files here, then run `./install.sh`. The app runs from a copy in `~/.local/share/focus-os/app`.
 
