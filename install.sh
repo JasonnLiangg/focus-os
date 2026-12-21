@@ -31,6 +31,8 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   "$PY" -m venv "$VENV"
   "$VENV/bin/pip" install -q pywebview
 fi
+# Reads each running copy of a browser by process (a second Chrome profile would otherwise hide the first)
+"$VENV/bin/python" -c 'import ScriptingBridge' 2>/dev/null || "$VENV/bin/pip" install -q pyobjc-framework-ScriptingBridge
 
 # The background part: started now, at every login, and again if it ever stops.
 cat > "$PLIST" <<PLIST

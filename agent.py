@@ -95,72 +95,117 @@ def as_text(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-_scripts = {}               # source -> compiled script, for the few scripts that run over and over
+class _EventErrors:
+    """Catches the error of the last Apple event a browser refused (ScriptingBridge reports them here)."""
+    code = 0
 
 
-def run_script(source, keep=False):
-    """-> (text result, error number or 0). keep=True compiles the script once and reuses it."""
-    from Foundation import NSAppleScript
-    script = _scripts.get(source) if keep else None
-    if script is None:
-        script = NSAppleScript.alloc().initWithSource_(source)
-        if keep:
-            _scripts[source] = script
-    result, err = script.executeAndReturnError_(None)
-    if err:
-        return "", int(err.get("NSAppleScriptErrorNumber", -1))
-    return (result.stringValue() or "") if result else "", 0
+def _sb_delegate():
+    from Foundation import NSObject
+
+    class SBErrors(NSObject):
+        def eventDidFail_withError_(self, event, error):
+            _EventErrors.code = int(error.code())
+            return None
+    return SBErrors.alloc().init()
+
+
+_sb = {}                    # pid -> ScriptingBridge handle on that one running copy of a browser
+_sb_errors = None
+
+
+def browser_instances(bundle):
+    """[(pid, handle)] for every running copy of a browser, front one first.
+
+    Asked by process, not by name: a second copy of the same browser (another profile started with
+    `open -n`, such as the research readers' hidden Chrome) would otherwise answer for all of them."""
+    global _sb_errors
+    from AppKit import NSWorkspace
+    from ScriptingBridge import SBApplication
+    if _sb_errors is None:
+        _sb_errors = _sb_delegate()
+    ws = NSWorkspace.sharedWorkspace()
+    front = ws.frontmostApplication()
+    front_pid = front.processIdentifier() if front else -1
+    pids = [a.processIdentifier() for a in ws.runningApplications() if a.bundleIdentifier() == bundle]
+    pids.sort(key=lambda p: p != front_pid)
+    out = []
+    for pid in pids:
+        app = _sb.get(pid)
+        if app is None:
+            app = SBApplication.applicationWithProcessIdentifier_(pid)
+            if app is None:
+                continue
+            app.setTimeout_(180)            # ticks: 3 seconds
+            app.setDelegate_(_sb_errors)
+            _sb[pid] = app
+        out.append((pid, app))
+    return out
+
+
+def forget_closed_browsers():
+    """Drop handles on browser copies that have quit."""
+    from AppKit import NSWorkspace
+    alive = {a.processIdentifier() for a in NSWorkspace.sharedWorkspace().runningApplications()}
+    for pid in [p for p in _sb if p not in alive]:
+        del _sb[pid]
+
+
+def _tab_of(kind, window):
+    return window.activeTab() if kind == "chrome" else window.currentTab()
 
 
 def browser_pages(bundle, front_only=False):
-    """[(window id, url)] of the tab showing in each window, front window first. None if we may not ask."""
+    """[(pid, window id, url)] of the tab showing in each window of every running copy, front window
+    of the front copy first. None if we may not ask. front_only: just that first window."""
     kind = BROWSERS[bundle][1]
-    tab = "active tab" if kind == "chrome" else "current tab"
-    which = "{front window}" if front_only else "windows"
-    # "tab" means a browser tab inside the tell block, so the separator is made outside it
-    src = f'''set sep to (character id 9)
-with timeout of 3 seconds
-tell application id "{bundle}"
-set out to ""
-repeat with w in {which}
-try
-set out to out & (id of w as text) & sep & (URL of {tab} of w) & linefeed
-end try
-end repeat
-return out
-end tell
-end timeout'''
-    text, err = run_script(src, keep=True)
-    if err in (-1743, -10004):          # the user said no in the permission box (or hasn't answered)
+    pages, err = [], 0
+    for pid, app in browser_instances(bundle):
+        _EventErrors.code = 0
+        windows = app.windows()
+        try:
+            n = len(windows)
+        except Exception:
+            n = 0
+        for i in range(1 if front_only else n):
+            if i >= n:
+                break
+            try:
+                w = windows.objectAtIndex_(i)
+                wid = w.id()
+                url = _tab_of(kind, w).URL()
+            except Exception:
+                continue
+            if wid is not None and url:
+                pages.append((pid, int(wid), str(url)))
+        err = err or _EventErrors.code
+        if front_only:
+            break
+    if err in (-1743, -10004) and not pages:     # the user said no in the permission box (or hasn't answered)
         perms[bundle] = "denied"
         return None
-    if err:
-        if err != perms.get("err:" + bundle):
-            perms["err:" + bundle] = err
-            log("could not read", BROWSERS[bundle][0], "error", err)
-        return []
+    if err and err != perms.get("err:" + bundle):
+        perms["err:" + bundle] = err
+        log("could not read", BROWSERS[bundle][0], "error", err)
+    if not err:
+        perms.pop("err:" + bundle, None)
     perms[bundle] = "ok"
-    pages = []
-    for line in text.splitlines():
-        wid, _, url = line.partition("\t")
-        if wid.strip().isdigit() and url and url != "missing value":
-            pages.append((int(wid), url))
     return pages
 
 
-def send_to_block_screen(bundle, window_id, url, host):
+def send_to_block_screen(bundle, pid, window_id, url, host):
     target = f"{URL}/blocked?d={quote(host)}&u={quote(url, safe='')}"
-    src = f'''with timeout of 3 seconds
-tell application id "{bundle}"
-repeat with t in tabs of window id {window_id}
-if URL of t is {as_text(url)} then
-set URL of t to {as_text(target)}
-exit repeat
-end if
-end repeat
-end tell
-end timeout'''
-    run_script(src)
+    app = _sb.get(pid)
+    if app is None:
+        return
+    try:
+        w = app.windows().objectWithID_(window_id)
+        for t in w.tabs():
+            if t.URL() == url:
+                t.setURL_(target)
+                break
+    except Exception as e:
+        log("could not send", BROWSERS[bundle][0], "to the block screen:", e)
 
 
 _overlay = {"proc": None, "bundle": None}
@@ -273,6 +318,7 @@ class Enforcer:
         if not 0 <= now - self.running_at < FULL_EVERY:
             self.running = running_bundles()
             self.running_at = now
+            forget_closed_browsers()
         for bundle in BROWSERS:
             is_front = bool(front and front["bundle"] == bundle)
             if bundle not in self.running and not is_front:
@@ -291,10 +337,10 @@ class Enforcer:
                 continue
             if not pages:
                 continue
-            for i, (wid, url) in enumerate(pages):
+            for i, (pid, wid, url) in enumerate(pages):
                 block, host = engine.site_block(cfg_allow, site_rules, url)
                 if block:
-                    send_to_block_screen(bundle, wid, url, host)
+                    send_to_block_screen(bundle, pid, wid, url, host)
                     if self.once_in("site:" + host, 15, now):
                         usage.add(now, "stopped", 1)
                 elif i == 0 and is_front and counting and host and host not in ("127.0.0.1", "localhost"):
