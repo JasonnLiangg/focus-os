@@ -33,6 +33,8 @@ URL = f"http://127.0.0.1:{PORT}"
 TOKEN_FILE = DATA / "token"
 IDLE_AFTER = 300            # no keyboard or mouse for this long: stop counting screen time
 TRACK_EVERY = 3             # seconds between page checks when nothing is blocked
+FULL_EVERY = 2.0            # while blocking: seconds between looks at every browser window (the front
+                            # window of the front browser is looked at on every tick)
 
 # Browsers that can be asked which page is showing. kind = the wording their AppleScript uses.
 BROWSERS = {
@@ -93,10 +95,17 @@ def as_text(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def run_script(source):
-    """-> (text result, error number or 0)"""
+_scripts = {}               # source -> compiled script, for the few scripts that run over and over
+
+
+def run_script(source, keep=False):
+    """-> (text result, error number or 0). keep=True compiles the script once and reuses it."""
     from Foundation import NSAppleScript
-    script = NSAppleScript.alloc().initWithSource_(source)
+    script = _scripts.get(source) if keep else None
+    if script is None:
+        script = NSAppleScript.alloc().initWithSource_(source)
+        if keep:
+            _scripts[source] = script
     result, err = script.executeAndReturnError_(None)
     if err:
         return "", int(err.get("NSAppleScriptErrorNumber", -1))
@@ -121,7 +130,7 @@ end repeat
 return out
 end tell
 end timeout'''
-    text, err = run_script(src)
+    text, err = run_script(src, keep=True)
     if err in (-1743, -10004):          # the user said no in the permission box (or hasn't answered)
         perms[bundle] = "denied"
         return None
@@ -211,6 +220,9 @@ class Enforcer:
         self.last = time.time()
         self.ticks = 0
         self.told = {}           # app or site -> when we last counted / notified it
+        self.full_at = {}        # browser -> when every one of its windows was last looked at
+        self.running = set()     # running apps, refreshed every FULL_EVERY seconds
+        self.running_at = 0
 
     def since_track(self, now):
         """Seconds since the front page was last looked at (pages are checked every few ticks when idle)."""
@@ -258,13 +270,21 @@ class Enforcer:
         tidy_app_block(front, app_rules)
 
         # websites
-        running = running_bundles()
+        if not 0 <= now - self.running_at < FULL_EVERY:
+            self.running = running_bundles()
+            self.running_at = now
         for bundle in BROWSERS:
-            if bundle not in running:
-                continue
             is_front = bool(front and front["bundle"] == bundle)
+            if bundle not in self.running and not is_front:
+                continue
             if site_rules:
-                pages = browser_pages(bundle)
+                # every window every FULL_EVERY seconds; in between, only the window he is looking at
+                full = not 0 <= now - self.full_at.get(bundle, 0) < FULL_EVERY
+                if full:
+                    self.full_at[bundle] = now
+                elif not is_front:
+                    continue
+                pages = browser_pages(bundle, front_only=not full)
             elif is_front and counting and self.ticks % TRACK_EVERY == 0:
                 pages = browser_pages(bundle, front_only=True)
             else:

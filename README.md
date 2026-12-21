@@ -39,7 +39,7 @@ A blocked website is replaced by a block screen with the time left. A blocked ap
 
 ## Limits worth knowing
 - Websites are blocked in Chrome, Safari, Brave, Edge and Arc. Other browsers aren't seen; block them as apps.
-- Only the tab showing in each window is checked, four times a second while a block is on. A blocked site or app can flash for a moment before it is covered.
+- Only the tab showing in each window is checked. While a block is on, the window you are looking at is checked four times a second and every other browser window every 2 seconds (this keeps battery use low), so a blocked site or app can flash for a moment before it is covered, and a blocked page in a window behind can stay up to 2 seconds.
 - Screen time stops counting after 5 minutes without touching the keyboard or mouse.
 - A locked block is built to stop an impulse, not a determined person with Terminal: stopping the background part (`./install.sh --uninstall`) ends the blocking.
 
@@ -47,7 +47,7 @@ A blocked website is replaced by a block screen with the time left. A blocked ap
 Edit files here, then run `./install.sh`. The app runs from a copy in `~/.local/share/focus-os/app`.
 
 - `engine.py`: the rules. What is saved, what is blocked at a given moment, how blocks end, what a locked block stops you changing. No Mac code; `python3 test_engine.py` checks it.
-- `agent.py`: the background part. Once a second (four times a second while a block is on): front app, browser pages, screen time, hiding apps, sending pages to the block screen. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
+- `agent.py`: the background part. Once a second (four times a second while a block is on): front app, browser pages, screen time, hiding apps, sending pages to the block screen. Battery: the page-reading scripts are compiled once and reused, and background windows are read every `FULL_EVERY` seconds, not every tick. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
 - `app.py`: the window (pywebview). Closing it doesn't stop blocking.
 - `overlay.py`: the block screen for an app. `agent.py` opens it (one at a time) when it hides a blocked app; it shows `blocked.html` with the app's name, and `agent.py` closes it when another app comes to the front or the block ends (no button).
 - `app.html`: the interface. `blocked.html`: the block screen.
