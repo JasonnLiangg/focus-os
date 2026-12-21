@@ -38,7 +38,7 @@ Remove it with `./install.sh --uninstall`.
 A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front and a block screen with the time left takes its place; it goes away when you switch to another app.
 
 ## Limits worth knowing
-- Websites are blocked in Chrome, Safari, Brave, Edge, Arc and DICloak's profile browser (GinsBrowser). Other browsers aren't seen; block them as apps.
+- Websites are blocked in Chrome, Safari, Brave, Edge and Arc. Other browsers aren't seen; block them as apps.
 - Only the tab showing in each window is checked. While a block is on, the window you are looking at is checked four times a second and every other browser window every 2 seconds (this keeps battery use low), so a blocked site or app can flash for a moment before it is covered, and a blocked page in a window behind can stay up to 2 seconds.
 - Screen time stops counting after 5 minutes without touching the keyboard or mouse.
 - A locked block is built to stop an impulse, not a determined person with Terminal: stopping the background part (`./install.sh --uninstall`) ends the blocking.
