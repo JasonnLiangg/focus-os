@@ -56,13 +56,32 @@ sleep 1
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
 TMP=$(mktemp -d)
-cat > "$TMP/launcher.applescript" <<APPLESCRIPT
-on run
-	do shell script "cd '$RUN' && nohup '$VENV/bin/python' app.py > '$DATA/app.log' 2>&1 &"
-end run
-APPLESCRIPT
+# The app: a plain bundle whose program starts the window's Python in its own place (exec), so the Dock
+# shows one "Focus OS" with its icon. (An AppleScript launcher stayed open as a second Dock item, and
+# the window showed as "python".)
 rm -rf "$APP"
-osacompile -o "$APP" "$TMP/launcher.applescript"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cat > "$APP/Contents/Info.plist" <<INFO
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Focus OS</string>
+  <key>CFBundleDisplayName</key><string>Focus OS</string>
+  <key>CFBundleIdentifier</key><string>local.focus-os.app</string>
+  <key>CFBundleExecutable</key><string>Focus OS</string>
+  <key>CFBundleIconFile</key><string>applet</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+INFO
+cat > "$APP/Contents/MacOS/Focus OS" <<RUNNER
+#!/bin/zsh
+cd '$RUN' || exit 1
+exec '$VENV/bin/python' app.py >> '$DATA/app.log' 2>&1
+RUNNER
+chmod +x "$APP/Contents/MacOS/Focus OS"
 
 mkdir "$TMP/icon.iconset"
 for s in 16 32 64 128 256 512; do
@@ -70,8 +89,6 @@ for s in 16 32 64 128 256 512; do
   sips -z $((s*2)) $((s*2)) "$SRC/icon.png" --out "$TMP/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$TMP/icon.iconset" -o "$APP/Contents/Resources/$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$APP/Contents/Info.plist").icns"
-/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
-rm -f "$APP/Contents/Resources/Assets.car"
 codesign --force --deep -s - "$APP" 2>/dev/null
 touch "$APP"
 rm -rf "$TMP"
