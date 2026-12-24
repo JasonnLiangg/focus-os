@@ -18,7 +18,7 @@ PORT = int(os.environ.get("FOCUS_OS_PORT", 8797))
 URL = f"http://127.0.0.1:{PORT}"
 PARENT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 0
 ASK_EVERY = 2.0             # seconds between questions to agent.py (the clock itself runs here)
-SIZE, LINE = 16.0, 2.3      # the ring, in points
+HEIGHT, RING, LINE, GAP = 18.0, 15.0, 2.2, 3.0     # the picture in the bar, in points
 A1, A2 = (0x5f, 0xb0, 0xff), (0xa8, 0x84, 0xff)     # the app's blue-to-violet
 
 
@@ -31,25 +31,37 @@ def ask(path, body=None):
 
 
 def clock(secs):
-    """Same reading as the app's dial: 1:05:09, or 5:09 under an hour."""
+    """Kept short so it takes little room in the bar: hours and minutes (5:40) while an hour or more is
+    left, minutes and seconds (39:12) after that."""
     s = max(0, math.ceil(secs))
-    h, m, x = s // 3600, s % 3600 // 60, s % 60
-    return (f"{h}:{m:02d}" if h else str(m)) + f":{x:02d}"
+    if s >= 3600:
+        m = math.ceil(s / 60)
+        return f"{m // 60}:{m % 60:02d}"
+    return f"{s // 60}:{s % 60:02d}"
 
 
-def ring(frac):
-    """The app's dial, small: a faint track and the part still to go in the app's gradient."""
+def face(text, frac):
+    """-> (picture, its width). The app's dial, small (a faint track, the part still to go in the app's
+    gradient), then the time in the app's rounded digits. Drawn as one picture so no space is wasted."""
     import Quartz
-    from AppKit import NSBezierPath, NSColor, NSGradient, NSGraphicsContext, NSImage
+    from AppKit import (NSAttributedString, NSBezierPath, NSColor, NSFont, NSFontAttributeName,
+                        NSFontDescriptorSystemDesignRounded, NSFontWeightMedium, NSForegroundColorAttributeName,
+                        NSGradient, NSGraphicsContext, NSImage)
     from Foundation import NSMakeRect
 
     def colour(c):
         return NSColor.colorWithSRGBRed_green_blue_alpha_(c[0] / 255, c[1] / 255, c[2] / 255, 1)
 
+    font = NSFont.monospacedDigitSystemFontOfSize_weight_(13, NSFontWeightMedium)       # digits don't jiggle
+    font = NSFont.fontWithDescriptor_size_(
+        font.fontDescriptor().fontDescriptorWithDesign_(NSFontDescriptorSystemDesignRounded), 13) or font
+    width = RING + GAP + math.ceil(NSAttributedString.alloc().initWithString_attributes_(
+        text, {NSFontAttributeName: font}).size().width)
+
     def draw(rect):
-        c, r = SIZE / 2, SIZE / 2 - LINE / 2 - 0.4
+        c, r = RING / 2, RING / 2 - LINE / 2 - 0.3
         NSColor.labelColor().colorWithAlphaComponent_(0.24).setStroke()     # follows a light or dark menu bar
-        track = NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(c - r, c - r, 2 * r, 2 * r))
+        track = NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(c - r, HEIGHT / 2 - r, 2 * r, 2 * r))
         track.setLineWidth_(LINE)
         track.stroke()
         if frac > 0.004:
@@ -57,18 +69,21 @@ def ring(frac):
             Quartz.CGContextSaveGState(ctx)
             Quartz.CGContextSetLineWidth(ctx, LINE)
             Quartz.CGContextSetLineCap(ctx, Quartz.kCGLineCapRound)
-            Quartz.CGContextAddArc(ctx, c, c, r, math.pi / 2, math.pi / 2 - 2 * math.pi * min(frac, 0.9999), 1)
+            Quartz.CGContextAddArc(ctx, c, HEIGHT / 2, r, math.pi / 2, math.pi / 2 - 2 * math.pi * min(frac, 0.9999), 1)
             Quartz.CGContextReplacePathWithStrokedPath(ctx)
             Quartz.CGContextClip(ctx)
-            NSGradient.alloc().initWithStartingColor_endingColor_(colour(A1), colour(A2)).drawInRect_angle_(rect, -45)
+            NSGradient.alloc().initWithStartingColor_endingColor_(colour(A1), colour(A2)).drawInRect_angle_(
+                NSMakeRect(0, 0, RING, HEIGHT), -45)
             Quartz.CGContextRestoreGState(ctx)
+        label = NSAttributedString.alloc().initWithString_attributes_(
+            text, {NSFontAttributeName: font, NSForegroundColorAttributeName: NSColor.labelColor()})
+        label.drawAtPoint_((RING + GAP, (HEIGHT - label.size().height) / 2 + 0.5))
         return True
-    return NSImage.imageWithSize_flipped_drawingHandler_((SIZE, SIZE), False, draw)
+    return NSImage.imageWithSize_flipped_drawingHandler_((width, HEIGHT), False, draw), width
 
 
 def main():
-    from AppKit import (NSApplication, NSFont, NSFontWeightMedium, NSMenu, NSMenuItem, NSStatusBar,
-                        NSVariableStatusItemLength)
+    from AppKit import NSApplication, NSMenu, NSMenuItem, NSStatusBar, NSVariableStatusItemLength
     from Foundation import NSObject, NSRunLoop, NSRunLoopCommonModes, NSTimer
 
     app = NSApplication.sharedApplication()
@@ -89,9 +104,6 @@ def main():
             self.item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
             self.item.setAutosaveName_("FocusOSTimer")      # macOS remembers where he drags it
             self.item.setVisible_(False)
-            b = self.item.button()
-            b.setFont_(NSFont.monospacedDigitSystemFontOfSize_weight_(13, NSFontWeightMedium))   # digits don't jiggle
-            b.setImagePosition_(2)          # ring on the left of the time
             menu = NSMenu.alloc().init()
             menu.setAutoenablesItems_(False)
             self.head = menu.addItemWithTitle_action_keyEquivalent_("", None, "")
@@ -118,10 +130,10 @@ def main():
             total = max(1, d["until"] - d["since"])
             text = clock(end - now)
             step = round(max(0, min(1, (d["until"] - now) / total)) * 180)     # ring redrawn 180 times a block at most
-            if text != self.shown[0]:
-                self.item.button().setTitle_("\u2009" + text)        # a hair of space after the ring
-            if step != self.shown[1]:
-                self.item.button().setImage_(ring(step / 180))
+            if (text, step) != self.shown:
+                picture, width = face(text, step / 180)
+                self.item.button().setImage_(picture)
+                self.item.setLength_(width)         # macOS adds 8 points each side by itself; less clips the picture
             self.shown = (text, step)
             self.head.setTitle_(f"{d['name']}, until {time.strftime('%-I:%M %p', time.localtime(end))}")
             names = d.get("lists") or []

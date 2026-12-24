@@ -33,7 +33,7 @@ Remove it with `./install.sh --uninstall`.
 - **Schedules**: a week calendar. Drag on a day to add a block, drag a block to move it, drag its bottom edge to resize, click it to change days, lists or strictness. A schedule can run past midnight.
 - **Limits**: a daily allowance for a list. When it runs out the list is blocked until midnight.
 - **Can you end it early?** *Yes* ends whenever you like. *After 1 min* makes you wait a minute first. *No, lock it* can't be ended early: its lists can only be added to, and it can't be edited while it runs. In the code these are `normal`, `timeout` and `deep`.
-- **Menu bar timer**: while a focus session or schedule runs, a small ring and the time left show at the top of the screen. Click it to open Focus OS or hide it; the switch at the bottom of the app's sidebar turns it on and off. A daily limit has no timer.
+- **Menu bar timer**: while a focus session or schedule runs, a small ring and the time left show at the top of the screen (hours and minutes, such as 5:40, then minutes and seconds in the last hour). Click it to open Focus OS or hide it; the switch at the bottom of the app's sidebar turns it on and off. A daily limit has no timer.
 - **Emergency pass**: one a week. Ends every block that is running, locked ones included.
 
 A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front and a block screen with the time left takes its place; it goes away when you switch to another app.
