@@ -42,6 +42,7 @@ aside nav i{margin-left:auto;width:7px;height:7px;border-radius:50%;background:v
 .note b{display:block;color:var(--text);font-weight:600;margin-bottom:2px}
 .note.warn{background:#1f190d;border-color:transparent;color:#f1c98a} .note.warn b{color:#ffd9a0}
 .note .btn{margin-top:9px}
+.note.opt{display:flex;align-items:center;gap:10px} .note.opt div{flex:1}
 
 main{flex:1;overflow:auto;min-width:0}
 #view{max-width:1040px;margin:0 auto;padding:30px 32px 48px}
@@ -491,7 +492,7 @@ const VIEWS = {home: ['Focus', side], lists: ['Block lists', lists], schedules: 
 
 function render(force) {
   if (!S) return;
-  const sig = JSON.stringify([view, sel, done && done.id, S.theme, S.lists, S.allow, S.schedules, S.limits, S.blocks.map(b => [b.kind, b.id, b.level, Math.round(b.until), b.ending_at]),
+  const sig = JSON.stringify([view, sel, done && done.id, S.theme, S.menubar, S.lists, S.allow, S.schedules, S.limits, S.blocks.map(b => [b.kind, b.id, b.level, Math.round(b.until), b.ending_at]),
     S.locked, S.pass_left, S.limit_used, Math.floor(S.usage.screen / 60), Math.floor(S.usage.focus / 60), S.usage.stopped, S.usage.apps.length, S.usage.sites.length,
     S.browsers, draft, arming, Math.floor(now() / 60)]);
   const typing = document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && !$('#modal').contains(document.activeElement);
@@ -507,6 +508,7 @@ function render(force) {
     const denied = S.browsers.filter(b => b.state === 'denied'), deep = S.blocks.some(b => b.level === 'deep');
     $('#foot').innerHTML = (S.dry ? '<div class="note warn"><b>Test mode</b>Nothing is being blocked.</div>' : '') +
       (denied.length ? `<div class="note warn"><b>Websites aren't being blocked in ${esc(denied.map(b => b.name).join(' or '))}</b>Allow it in System Settings, under Privacy &amp; Security, Automation.<br><button class="btn" data-act="open-settings">Open settings</button></div>` : '') +
+      `<div class="note opt"><div><b>Menu bar timer</b>Time left, at the top of your screen.</div><button class="sw ${S.menubar ? 'on' : ''}" data-act="menubar" title="${S.menubar ? 'On' : 'Off'}"></button></div>` +
       `<div class="note"><b>Emergency pass</b>${S.pass_left ? 'One left this week. It ends every block at once, locked ones too.' : 'Used. A new one arrives on Monday.'}${S.pass_left && deep ? `<br><button class="btn" data-act="pass">${arming === 'pass' ? 'Click again to use it' : 'Use pass'}</button>` : ''}</div>`;
   }
   tick();
@@ -569,6 +571,7 @@ document.addEventListener('click', async e => {
     case 'keep': await post('/api/keep', {kind: d.kind, id: d.id}); break;
     case 'pass': if (armed('pass')) await post('/api/pass'); break;
     case 'open-settings': await post('/api/open-settings'); break;
+    case 'menubar': await post('/api/menubar', {on: !S.menubar}); break;
     case 'sel': sel = d.id; arming = null; render(true); break;
     case 'new-list': { const before = new Set(S.lists.map(l => l.id)); if (await post('/api/list', {name: 'New list', sites: [], apps: []})) { const n = S.lists.find(l => !before.has(l.id)); if (n) { sel = n.id; render(true); toast('New list created. Give it a name.', 1); const i = $('.detail .top input'); if (i) { i.focus(); i.select(); } } } break; }
     case 'del-list': if (armed('list' + d.id) && await post('/api/list/delete', {id: d.id})) toast(`Deleted ${lst.name}`, 1); break;

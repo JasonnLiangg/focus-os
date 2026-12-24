@@ -324,6 +324,38 @@ def tidy_app_block(front, app_rules):
         p.terminate()
 
 
+_menubar = {"proc": None, "at": 0}
+
+
+def tidy_menubar(want):
+    """The timer in the menu bar (menubar.py) runs only while there is something to count down."""
+    p = _menubar["proc"]
+    alive = bool(p and p.poll() is None)
+    if want and not alive and time.time() - _menubar["at"] > 10:      # 10 s: no start-crash-start loop
+        _menubar["at"] = time.time()
+        try:
+            _menubar["proc"] = subprocess.Popen([sys.executable, str(HERE / "menubar.py"), str(os.getpid())],
+                                                stdout=subprocess.DEVNULL)
+        except OSError as e:
+            log("menu bar timer failed:", repr(e))
+    elif not want and alive:
+        p.terminate()
+        _menubar["at"] = 0                # stopped on purpose: switching it back on is instant
+
+
+def timer_status():
+    """For menubar.py: what to count down, or show False."""
+    now = time.time()
+    with store.lock:
+        cfg = store.cfg
+        b = engine.timer_block(engine.active_blocks(cfg, usage.today(now), now)) if cfg.get("menubar", True) else None
+        if not b:
+            return {"show": False}
+        names = {l["id"]: l["name"] for l in cfg["lists"]}
+        return {"show": True, "name": b["name"], "since": b["since"], "until": b["until"],
+                "ending_at": b.get("ending_at"), "lists": [names[i] for i in b["list_ids"] if i in names]}
+
+
 def notify(text):
     try:
         subprocess.Popen(["osascript", "-e", f'display notification {as_text(text)} with title "Focus OS"'],
@@ -377,6 +409,8 @@ class Enforcer:
             blocks = engine.active_blocks(store.cfg, today, now)
             app_rules, site_rules = engine.blocked_now(store.cfg, blocks)
             cfg_allow = {"allow": list(store.cfg["allow"])}
+            timer = bool(store.cfg.get("menubar", True) and engine.timer_block(blocks))
+        tidy_menubar(timer)
 
         front = front_app()
         away = idle_seconds() > IDLE_AFTER
@@ -542,7 +576,7 @@ def state():
         for a in apps[:12]:
             a["path"] = paths.get(a["bundle"], "")
         return {
-            "now": now, "dry": DRY, "theme": cfg.get("theme", "amber"),
+            "now": now, "dry": DRY, "theme": cfg.get("theme", "amber"), "menubar": bool(cfg.get("menubar", True)),
             "lists": cfg["lists"], "allow": cfg["allow"], "schedules": cfg["schedules"], "limits": cfg["limits"],
             "blocks": blocks, "locked": engine.locked(cfg, blocks), "pass_left": engine.pass_left(cfg, now),
             "limit_used": {l["id"]: round(engine.limit_used(cfg, l, today)) for l in cfg["limits"]},
@@ -616,6 +650,9 @@ def change(path, d):
         elif path == "/api/theme":
             if d.get("theme") in ("amber", "ice", "iris", "spectrum"):
                 cfg["theme"] = d["theme"]
+
+        elif path == "/api/menubar":
+            cfg["menubar"] = bool(d.get("on"))
 
         elif path == "/api/pass":
             if not engine.use_pass(cfg, today, now):
@@ -730,6 +767,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (HERE / "app.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/state":
             return self.send(200, state())
+        if u.path == "/api/timer":
+            return self.send(200, timer_status())
         if u.path == "/api/apps":
             return self.send(200, installed_apps())
         if u.path == "/icon":
@@ -776,6 +815,9 @@ def main():
 
     def stop(*_):
         usage.flush()
+        for p in (_menubar["proc"], _overlay["proc"]):
+            if p and p.poll() is None:
+                p.terminate()
         sys.exit(0)
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)

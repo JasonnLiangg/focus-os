@@ -20,7 +20,7 @@ if [[ "$1" == "--uninstall" ]]; then
 fi
 
 mkdir -p "$RUN" "$HOME/Applications" "$HOME/Library/LaunchAgents"
-cp "$SRC"/{agent.py,app.py,overlay.py,engine.py,app.html,blocked.html,icon.png} "$RUN/"
+cp "$SRC"/{agent.py,app.py,overlay.py,menubar.py,engine.py,app.html,blocked.html,icon.png} "$RUN/"
 
 if [[ ! -x "$VENV/bin/python" ]]; then
   PY=""

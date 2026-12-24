@@ -124,6 +124,7 @@ class Store:
         c.setdefault("passes", [])
         c.setdefault("history", [])
         c.setdefault("theme", "amber")
+        c.setdefault("menubar", True)
         self.save()
 
     def save(self):
@@ -273,6 +274,16 @@ def active_blocks(cfg, usage, now):
                         "level": lim["level"], "since": now, "until": midnight_after(now),
                         "ending_at": lim.get("ending", {}).get(today), "date": today})
     return out
+
+
+def timer_block(blocks):
+    """The block the menu bar timer counts down: the focus session, else the schedule that ends last.
+    A daily limit has no timer (it runs to midnight)."""
+    for b in blocks:
+        if b["kind"] == "session":
+            return b
+    schedules = [b for b in blocks if b["kind"] == "schedule"]
+    return max(schedules, key=lambda b: b["until"]) if schedules else None
 
 
 def blocked_now(cfg, blocks):

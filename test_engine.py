@@ -113,6 +113,15 @@ def test_limits_and_pass():
     assert E.pass_left(cfg, ts(2026, 12, 28, 9)) == 1                    # next Monday
 
 
+def test_timer_block():
+    session = {"kind": "session", "until": 100}
+    early, late = {"kind": "schedule", "until": 200}, {"kind": "schedule", "until": 300}
+    limit = {"kind": "limit", "until": 900}
+    assert E.timer_block([limit, early, session, late]) is session      # the session first
+    assert E.timer_block([early, limit, late]) is late                   # else the schedule that ends last
+    assert E.timer_block([limit]) is None and E.timer_block([]) is None  # a daily limit has no timer
+
+
 def test_deep_lock_edits():
     old = E.clean_list({"name": "a", "sites": ["x.com", "reddit.com"], "apps": [{"bundle": "b", "name": "B"}]})
     assert not E.loosens(old, E.clean_list({"sites": ["x.com", "reddit.com", "tiktok.com"], "apps": old["apps"]}))

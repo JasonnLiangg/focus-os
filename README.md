@@ -33,6 +33,7 @@ Remove it with `./install.sh --uninstall`.
 - **Schedules**: a week calendar. Drag on a day to add a block, drag a block to move it, drag its bottom edge to resize, click it to change days, lists or strictness. A schedule can run past midnight.
 - **Limits**: a daily allowance for a list. When it runs out the list is blocked until midnight.
 - **Can you end it early?** *Yes* ends whenever you like. *After 1 min* makes you wait a minute first. *No, lock it* can't be ended early: its lists can only be added to, and it can't be edited while it runs. In the code these are `normal`, `timeout` and `deep`.
+- **Menu bar timer**: while a focus session or schedule runs, a small ring and the time left show at the top of the screen. Click it to open Focus OS or hide it; the switch at the bottom of the app's sidebar turns it on and off. A daily limit has no timer.
 - **Emergency pass**: one a week. Ends every block that is running, locked ones included.
 
 A blocked website is replaced by a block screen with the time left. A blocked app is hidden the moment it comes to the front and a block screen with the time left takes its place; it goes away when you switch to another app.
@@ -56,6 +57,7 @@ Edit files here, then run `./install.sh`. The app runs from a copy in `~/.local/
 - `agent.py`: the background part. Once a second (four times a second while a block is on): front app, browser pages, screen time, hiding apps, sending pages to the block screen. Battery: the page-reading scripts are compiled once and reused (a browser with a second copy running, such as a research tool's hidden Chrome, is read copy by copy instead, which costs a little more, only while that copy runs), and background windows are read every `FULL_EVERY` seconds, not every tick. Also the local server (port 8797) behind the window; every button lands in `change()`, where locked blocks are enforced.
 - `app.py`: the window (pywebview). Closing it doesn't stop blocking.
 - `overlay.py`: the block screen for an app. `agent.py` opens it (one at a time) when it hides a blocked app; it shows `blocked.html` with the app's name, and `agent.py` closes it when another app comes to the front or the block ends (no button).
+- `menubar.py`: the timer in the menu bar. `agent.py` starts it while a session or schedule is running and the timer is switched on (`menubar` in `settings.json`), and stops it otherwise, so it costs nothing when idle. It asks `agent.py` (`/api/timer`) what to count down and only shows; it changes nothing but its own switch.
 - `app.html`: the interface. `blocked.html`: the block screen.
 - `install.sh`: copies the app, creates the Python environment, registers the background part with macOS (`~/Library/LaunchAgents/local.focus-os.agent.plist`), builds the app icon and shortcut.
 - Test without touching the real app: `FOCUS_OS_DRY=1 FOCUS_OS_PORT=8791 FOCUS_OS_DATA=<temp folder> python agent.py` prints a URL to open in a browser. Nothing is blocked or counted in that mode.
